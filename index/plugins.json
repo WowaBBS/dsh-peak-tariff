@@ -1,0 +1,46 @@
+{
+    "format":  1,
+    "title":  {
+                  "en":  "WowaBBS plugins",
+                  "ru":  "Плагины WowaBBS"
+              },
+    "description":  {
+                        "en":  "DeepSeek Harness plugins by WowaBBS.",
+                        "ru":  "Плагины для DeepSeek Harness от WowaBBS."
+                    },
+    "plugins":  [
+                    {
+                        "name":  "dsh-peak-tariff",
+                        "title":  {
+                                      "en":  "Peak tariff",
+                                      "ru":  "Тариф пиковых часов",
+                                      "zh":  "高峰时段资费",
+                                      "ja":  "ピーク料金"
+                                  },
+                        "description":  {
+                                            "en":  "Peak/off-peak pricing badge in the composer: countdown, live pricing from the DeepSeek page, custom providers, currencies and session cost.",
+                                            "ru":  "Индикатор пикового и непикового тарифа в поле ввода: отсчёт до смены, цены с сайта DeepSeek, свои провайдеры, валюты и стоимость сессии."
+                                        },
+                        "icon":  "https://raw.githubusercontent.com/WowaBBS/dsh-peak-tariff/main/icon.svg",
+                        "author":  "WowaBBS",
+                        "homepage":  "https://github.com/WowaBBS/dsh-peak-tariff#readme",
+                        "repository":  {
+                                           "url":  "https://github.com/WowaBBS/dsh-peak-tariff"
+                                       },
+                        "versions":  [
+                                         {
+                                             "version":  "1.7.1",
+                                             "publishTimestamp":  1796075697,
+                                             "source":  {
+                                                            "type":  "git",
+                                                            "url":  "https://github.com/WowaBBS/dsh-peak-tariff",
+                                                            "commit":  "4880fa4f11d5e28c5ef7e59354f6abb62ecd4af4"
+                                                        },
+                                             "engines":  {
+                                                             "dsh":  "\u003e=0.2.2-rc.5 \u003c0.3.0"
+                                                         }
+                                         }
+                                     ]
+                    }
+                ]
+}

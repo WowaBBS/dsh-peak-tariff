@@ -1,0 +1,46 @@
+name: publish
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to publish, for example v1.7.1'
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Version must match the tag
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          TAG="${TAG#v}"
+          PKG=$(node -p "require('./package.json').version")
+          SRC=$(node -p "require('fs').readFileSync('src/config.js','utf8').match(/VERSION = '([^']+)'/)[1]")
+          test "$PKG" = "$TAG" || { echo "package.json $PKG does not match tag $TAG"; exit 1; }
+          test "$SRC" = "$TAG" || { echo "src/config.js VERSION $SRC does not match tag $TAG"; exit 1; }
+
+      - name: The committed client.js must be current
+        run: |
+          node build.mjs
+          git diff --exit-code client.js || { echo "client.js is stale: run node build.mjs and commit it"; exit 1; }
+
+      - name: Publish to npm
+        run: npm publish --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
