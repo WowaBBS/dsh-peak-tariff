@@ -1,0 +1,84 @@
+# dsh-peak-tariff
+
+A [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) plugin that
+shows the peak / off-peak pricing state of the provider serving your session in
+the composer status row.
+
+- **Red** during a peak window, **amber** for a configurable lead time before it,
+  **green** otherwise.
+- Hover or click the badge for the peak hours in UTC and local time, the countdown
+  to the next change, the price per million tokens in your currency, the session
+  cost, and where the schedule and the price came from.
+- The schedule and the DeepSeek price table are re-read from the published
+  pricing page; exchange rates come from a public FX endpoint. Both are cached for
+  six hours, failures fall back to a built-in table, and the settings dialog can
+  force a refresh.
+- Your own providers: windows in UTC or local time, an optional model id, page and
+  price row. Built-in presets can be overridden or cloned. The list reorders,
+  exports to JSON and imports back.
+- The badge follows the session's selected model; an unknown model keeps the
+  provider you picked by hand.
+- Settings live in the browser (`localStorage['dsh-peak-tariff/settings']`).
+
+## Install
+
+Requires DeepSeek Harness `>=0.2.2-rc.5 <0.3.0`.
+
+```sh
+dsh plugin add dsh-peak-tariff
+```
+
+Or straight from the repository:
+
+```sh
+dsh plugin add github:WowaBBS/dsh-peak-tariff
+```
+
+Or from the Plugins page: install the package `dsh-peak-tariff`, then reload the
+window (`F12` → `location.reload()`) so the browser half is picked up. Installing
+over an older version needs the same reload.
+
+## Settings
+
+Settings → General → **Peak tariff**:
+
+| Control | Meaning |
+|---|---|
+| Provider | DeepSeek API, OpenCode Go, WorkBuddy, Ollama Cloud, a custom schedule, or your own providers |
+| Amber lead time | off, 15, 30, 45, 60, 90 or 120 minutes before a peak window |
+| Show the countdown in the badge | appends a compact duration |
+| Currency | chosen from the codes you tick in **Choose…** |
+| Check the schedule against the DeepSeek site | DeepSeek provider only |
+
+**More settings…** opens the detailed dialog: provider tables (built-in and your
+own, with use / clone / move / edit / delete / export), the refresh buttons with a
+named source, and export/import of the provider list as JSON.
+
+## Limitations
+
+- Chinese public holidays are off-peak for the whole day, but their calendar is
+  not encoded here.
+- Prices are list prices, not a bill: no account credits, no mid-session model
+  switch accounting.
+- Session cost is priced at the current tariff; a session that spanned both peak
+  and off-peak hours is therefore an estimate, not an invoice.
+- A provider page is read only on demand, and only when it carries the same
+  "Peak hours are …" sentence and price-table shape.
+- The card is positioned with CSS anchor positioning, which the Harness shell
+  already relies on.
+
+## Development
+
+Sources live in `src/`; `client.js` is generated:
+
+```sh
+node build.mjs
+```
+
+The build strips `export ` keywords, concatenates the modules in a fixed order,
+checks locale key parity across `en`/`zh`/`ru`/`ja`, verifies that every `t('…')`
+key exists, and keeps `VERSION` in `src/config.js` equal to the package version.
+
+## License
+
+MIT

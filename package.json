@@ -1,0 +1,61 @@
+{
+    "name":  "dsh-peak-tariff",
+    "version":  "1.7.1",
+    "type":  "module",
+    "description":  "Shows a provider\u0027s peak/off-peak pricing state below the composer with a countdown, live prices and peak windows from the DeepSeek pricing page, user-defined providers, any quoted currency, and a detailed settings dialog.",
+    "license":  "MIT",
+    "keywords":  [
+                     "dsh",
+                     "dsh-plugin",
+                     "deepseek",
+                     "deepseek-harness",
+                     "peak",
+                     "off-peak",
+                     "tariff",
+                     "pricing"
+                 ],
+    "engines":  {
+                    "dsh":  "\u003e=0.2.2-rc.5 \u003c0.3.0"
+                },
+    "scripts":  {
+                    "build":  "node build.mjs"
+                },
+    "exports":  {
+                    ".":  "./index.js",
+                    "./client":  "./client.js",
+                    "./locale/*.json":  "./locale/*.json",
+                    "./icon":  "./icon.svg"
+                },
+    "files":  [
+                  "index.js",
+                  "client.js",
+                  "build.mjs",
+                  "src",
+                  "cordis.patch.yml",
+                  "locale/*.json",
+                  "docs",
+                  "icon.svg",
+                  "README.md",
+                  "LICENSE"
+              ],
+    "dsh":  {
+                "bundle":  {
+                               "patch":  "./cordis.patch.yml"
+                           },
+                "client":  {
+                               "platform":  "web",
+                               "immediately":  true,
+                               "inject":  [
+                                              "@deepseek-ai/dsh-client-ui-conversation"
+                                          ]
+                           }
+            },
+    "repository":  {
+                       "type":  "git",
+                       "url":  "git+https://github.com/WowaBBS/dsh-peak-tariff.git"
+                   },
+    "homepage":  "https://github.com/WowaBBS/dsh-peak-tariff#readme",
+    "bugs":  {
+                 "url":  "https://github.com/WowaBBS/dsh-peak-tariff/issues"
+             }
+}

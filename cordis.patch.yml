@@ -1,0 +1,6 @@
+# Bundle patch: one Host row so the loader mounts the package and its client
+# half is scanned into the web module graph.
+- insert:
+    - id: peak-tariff
+      name: 'dsh-peak-tariff'
+      config: {}

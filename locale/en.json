@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Peak tariff badge",
+    "description": "Marks a provider's peak, near-peak, and off-peak pricing below the composer, with a countdown, provider presets, custom windows, and list prices in your currency.",
+    "detail": "docs/DETAIL.md"
+  }
+}
