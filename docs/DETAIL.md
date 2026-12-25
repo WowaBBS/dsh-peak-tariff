@@ -12,7 +12,9 @@ the context meter.
 Hovering opens a card; clicking pins it; Escape or leaving both closes it. The
 card names the provider, lists the peak hours in UTC and in local time, shows the
 next transition with a countdown, the price per million tokens in the chosen
-currency, where the schedule and the price came from, and where the settings are.
+currency, where the schedule and the price came from, and a **⚙ Settings**
+button that opens the detailed settings dialog directly from the card (its
+tooltip still names the Settings → General path).
 
 ## What is refreshed, and when
 

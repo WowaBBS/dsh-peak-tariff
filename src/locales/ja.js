@@ -149,4 +149,5 @@ export const ja = {
 'provider.cloned': '{name} を複製しました',
 'holidays.line': '中国の祝日：{n} 日分、{at} に確認。',
 'holidays.builtin': '中国の祝日：内蔵カレンダー（{n} 日分）。',
+  'card.settings': '設定',
 }

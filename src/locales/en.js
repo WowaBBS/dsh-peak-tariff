@@ -149,4 +149,5 @@ export const en = {
 'provider.cloned': 'Cloned {name}',
 'holidays.line': 'Chinese holidays: {n} dates, checked {at}.',
 'holidays.builtin': 'Chinese holidays: built-in calendar ({n} dates).',
+  'card.settings': 'Settings',
 }

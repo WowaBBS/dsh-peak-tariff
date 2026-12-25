@@ -149,4 +149,5 @@ export const ru = {
 'provider.cloned': 'Клонирован {name}',
 'holidays.line': 'Праздники КНР: {n} дат, сверено {at}.',
 'holidays.builtin': 'Праздники КНР: встроенный календарь ({n} дат).',
+  'card.settings': 'Настройки',
 }

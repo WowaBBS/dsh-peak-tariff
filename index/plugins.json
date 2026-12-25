@@ -27,8 +27,8 @@
       "repository": { "url": "https://github.com/WowaBBS/dsh-peak-tariff" },
       "versions": [
         {
-          "version": "1.7.1",
-          "publishTimestamp": 1797694669,
+          "version": "1.8.0",
+          "publishTimestamp": 1798237489,
           "source": { "type": "npm" },
           "engines": { "dsh": ">=0.2.2-rc.5 <0.3.0" }
         }

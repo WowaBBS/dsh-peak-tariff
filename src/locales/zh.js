@@ -149,4 +149,5 @@ export const zh = {
 'provider.cloned': '已克隆 {name}',
 'holidays.line': '中国节假日：{n} 个日期，{at} 已核对。',
 'holidays.builtin': '中国节假日：内置日历（{n} 个日期）。',
+  'card.settings': '设置',
 }

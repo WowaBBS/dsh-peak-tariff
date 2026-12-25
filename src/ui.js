@@ -195,6 +195,7 @@ export function PeakTariffBadge({ t, useProjection }) {
   const [now, setNow] = React.useState(() => Date.now())
   const [open, setOpen] = React.useState(false)
   const [pinned, setPinned] = React.useState(false)
+  const [detailOpen, setDetailOpen] = React.useState(false)
   const closeTimer = React.useRef(undefined)
   const current = useSettings()
   const state = useLive()
@@ -300,6 +301,9 @@ export function PeakTariffBadge({ t, useProjection }) {
     : label
 
   return h(
+    React.Fragment,
+    null,
+    h(
     'div',
     {
       style: rootStyle,
@@ -350,9 +354,16 @@ export function PeakTariffBadge({ t, useProjection }) {
         }),
         h('div', { style: noteStyle }, sourceLine),
         h('div', { style: noteStyle }, t('note')),
-        h('div', { style: noteStyle }, t('hint')),
+        h('button', {
+          type: 'button',
+          style: { ...controlStyle, cursor: 'pointer', fontSize: '12px', padding: '1px 8px', marginTop: '6px' },
+          title: t('hint'),
+          onClick: (event) => { event.stopPropagation(); setDetailOpen(true) },
+        }, '⚙ ' + t('card.settings')),
       )
       : null,
+    ),
+    detailOpen ? h(DetailDialog, { t, onClose: () => { setDetailOpen(false) } }) : null,
   )
 }
 

@@ -8,7 +8,8 @@ the composer status row.
   **green** otherwise.
 - Hover or click the badge for the peak hours in UTC and local time, the countdown
   to the next change, the price per million tokens in your currency, the session
-  cost, and where the schedule and the price came from.
+  cost, and where the schedule and the price came from. A small **Settings**
+  button in the card opens the detailed settings dialog right from there.
 - The schedule and the DeepSeek price table are re-read from the published
   pricing page; exchange rates come from a public FX endpoint. Both are cached for
   six hours, failures fall back to a built-in table, and the settings dialog can

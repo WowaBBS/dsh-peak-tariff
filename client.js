@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'peakTariff'
     /** Shown in the dialog header so a stale window is obvious; the build checks it. */
-    const VERSION = '1.8.0'
+    const VERSION = '1.8.1'
     const SETTINGS_KEY = 'dsh-peak-tariff/settings'
     const LEGACY_SETTINGS_KEY = 'dsh-offpeak-badge/settings'
     const STATE_URL = '/peak-tariff/state'
@@ -200,6 +200,7 @@ window.__ModuleLoader__.load({
     'provider.cloned': 'Cloned {name}',
     'holidays.line': 'Chinese holidays: {n} dates, checked {at}.',
     'holidays.builtin': 'Chinese holidays: built-in calendar ({n} dates).',
+      'card.settings': 'Settings',
     }
 
     /** Chinese copy. */
@@ -353,6 +354,7 @@ window.__ModuleLoader__.load({
     'provider.cloned': '已克隆 {name}',
     'holidays.line': '中国节假日：{n} 个日期，{at} 已核对。',
     'holidays.builtin': '中国节假日：内置日历（{n} 个日期）。',
+      'card.settings': '设置',
     }
 
     /** Russian copy. */
@@ -506,6 +508,7 @@ window.__ModuleLoader__.load({
     'provider.cloned': 'Клонирован {name}',
     'holidays.line': 'Праздники КНР: {n} дат, сверено {at}.',
     'holidays.builtin': 'Праздники КНР: встроенный календарь ({n} дат).',
+      'card.settings': 'Настройки',
     }
 
     /** Japanese copy. */
@@ -659,6 +662,7 @@ window.__ModuleLoader__.load({
     'provider.cloned': '{name} を複製しました',
     'holidays.line': '中国の祝日：{n} 日分、{at} に確認。',
     'holidays.builtin': '中国の祝日：内蔵カレンダー（{n} 日分）。',
+      'card.settings': '設定',
     }
 
     /** Pure schedule arithmetic: phases, transitions, window parsing, and which windows apply. */
@@ -1388,6 +1392,7 @@ window.__ModuleLoader__.load({
       const [now, setNow] = React.useState(() => Date.now())
       const [open, setOpen] = React.useState(false)
       const [pinned, setPinned] = React.useState(false)
+      const [detailOpen, setDetailOpen] = React.useState(false)
       const closeTimer = React.useRef(undefined)
       const current = useSettings()
       const state = useLive()
@@ -1493,6 +1498,9 @@ window.__ModuleLoader__.load({
         : label
 
       return h(
+        React.Fragment,
+        null,
+        h(
         'div',
         {
           style: rootStyle,
@@ -1543,9 +1551,16 @@ window.__ModuleLoader__.load({
             }),
             h('div', { style: noteStyle }, sourceLine),
             h('div', { style: noteStyle }, t('note')),
-            h('div', { style: noteStyle }, t('hint')),
+            h('button', {
+              type: 'button',
+              style: { ...controlStyle, cursor: 'pointer', fontSize: '12px', padding: '1px 8px', marginTop: '6px' },
+              title: t('hint'),
+              onClick: (event) => { event.stopPropagation(); setDetailOpen(true) },
+            }, '⚙ ' + t('card.settings')),
           )
           : null,
+        ),
+        detailOpen ? h(DetailDialog, { t, onClose: () => { setDetailOpen(false) } }) : null,
       )
     }
 
