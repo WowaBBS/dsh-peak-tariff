@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'peakTariff'
     /** Shown in the dialog header so a stale window is obvious; the build checks it. */
-    const VERSION = '1.8.1'
+    const VERSION = '1.9.0'
     const SETTINGS_KEY = 'dsh-peak-tariff/settings'
     const LEGACY_SETTINGS_KEY = 'dsh-offpeak-badge/settings'
     const STATE_URL = '/peak-tariff/state'
@@ -201,6 +201,19 @@ window.__ModuleLoader__.load({
     'holidays.line': 'Chinese holidays: {n} dates, checked {at}.',
     'holidays.builtin': 'Chinese holidays: built-in calendar ({n} dates).',
       'card.settings': 'Settings',
+    'update.section': 'Version and updates',
+    'update.current': 'Current version: {version}',
+    'update.check': 'Check for updates',
+    'update.checking': 'Checking…',
+    'update.none': 'You are on the latest version.',
+    'update.available': 'Version {version} is available.',
+    'update.action': 'Update to {version}',
+    'update.updating': 'Updating…',
+    'update.manual': 'Installed from a local or git source — update it from there.',
+    'update.done': 'Updated. Reload the window (F12 → location.reload()) to load the new version.',
+    'update.restart': 'Updated. Restart DeepSeek Harness to load the new version.',
+    'update.failed': 'Update failed: {reason}',
+    'update.error': 'Could not check: {error}',
     }
 
     /** Chinese copy. */
@@ -355,6 +368,19 @@ window.__ModuleLoader__.load({
     'holidays.line': '中国节假日：{n} 个日期，{at} 已核对。',
     'holidays.builtin': '中国节假日：内置日历（{n} 个日期）。',
       'card.settings': '设置',
+    'update.section': '版本与更新',
+    'update.current': '当前版本：{version}',
+    'update.check': '检查更新',
+    'update.checking': '检查中…',
+    'update.none': '已是最新版本。',
+    'update.available': '有可用版本 {version}。',
+    'update.action': '更新到 {version}',
+    'update.updating': '更新中…',
+    'update.manual': '从本地或 git 源安装——请从源更新。',
+    'update.done': '已更新。刷新窗口（F12 → location.reload()）以加载新版本。',
+    'update.restart': '已更新。重启 DeepSeek Harness 以加载新版本。',
+    'update.failed': '更新失败：{reason}',
+    'update.error': '检查失败：{error}',
     }
 
     /** Russian copy. */
@@ -509,6 +535,19 @@ window.__ModuleLoader__.load({
     'holidays.line': 'Праздники КНР: {n} дат, сверено {at}.',
     'holidays.builtin': 'Праздники КНР: встроенный календарь ({n} дат).',
       'card.settings': 'Настройки',
+    'update.section': 'Версия и обновления',
+    'update.current': 'Текущая версия: {version}',
+    'update.check': 'Проверить обновления',
+    'update.checking': 'Проверка…',
+    'update.none': 'Установлена последняя версия.',
+    'update.available': 'Доступна версия {version}.',
+    'update.action': 'Обновить до {version}',
+    'update.updating': 'Обновление…',
+    'update.manual': 'Установлен из локального или git-источника — обновите оттуда.',
+    'update.done': 'Обновлено. Перезагрузите окно (F12 → location.reload()), чтобы загрузить новую версию.',
+    'update.restart': 'Обновлено. Перезапустите DeepSeek Harness, чтобы загрузить новую версию.',
+    'update.failed': 'Не удалось обновить: {reason}',
+    'update.error': 'Не удалось проверить: {error}',
     }
 
     /** Japanese copy. */
@@ -663,6 +702,19 @@ window.__ModuleLoader__.load({
     'holidays.line': '中国の祝日：{n} 日分、{at} に確認。',
     'holidays.builtin': '中国の祝日：内蔵カレンダー（{n} 日分）。',
       'card.settings': '設定',
+    'update.section': 'バージョンと更新',
+    'update.current': '現在のバージョン：{version}',
+    'update.check': '更新を確認',
+    'update.checking': '確認中…',
+    'update.none': '最新バージョンです。',
+    'update.available': 'バージョン {version} が利用可能です。',
+    'update.action': '{version} に更新',
+    'update.updating': '更新中…',
+    'update.manual': 'ローカルまたは git ソースからインストールされています。そちらで更新してください。',
+    'update.done': '更新しました。ウィンドウを再読み込み（F12 → location.reload()）してください。',
+    'update.restart': '更新しました。DeepSeek Harness を再起動してください。',
+    'update.failed': '更新に失敗しました：{reason}',
+    'update.error': '確認に失敗しました：{error}',
     }
 
     /** Pure schedule arithmetic: phases, transitions, window parsing, and which windows apply. */
@@ -2087,6 +2139,26 @@ window.__ModuleLoader__.load({
     function DetailDialog({ t, onClose }) {
       const current = useSettings()
       const state = useLive()
+      const [updateState, setUpdateState] = React.useState(null)
+      const [updateBusy, setUpdateBusy] = React.useState(false)
+
+      const checkUpdate = () => {
+        setUpdateBusy(true)
+        fetch('/peak-tariff/update', { headers: { accept: 'application/json' } })
+          .then((response) => response.json())
+          .then((body) => { setUpdateState(body) })
+          .catch((error) => { setUpdateState({ error: String(error) }) })
+          .finally(() => { setUpdateBusy(false) })
+      }
+      const applyUpdate = () => {
+        setUpdateBusy(true)
+        fetch('/peak-tariff/update?apply=1', { headers: { accept: 'application/json' } })
+          .then((response) => response.json())
+          .then((body) => { setUpdateState(body) })
+          .catch(() => { setUpdateState({ application: 'reloaded' }) })
+          .finally(() => { setUpdateBusy(false) })
+      }
+
       const resolved = resolveSchedule(current, state, Date.now())
       const dialogHolidays = Array.isArray(state.holidays) ? state.holidays : []
       const phase = phaseOf(Date.now(), resolved.windows, Math.max(0, Number(current.warnMinutes) || 0), dialogHolidays)
@@ -2152,6 +2224,34 @@ window.__ModuleLoader__.load({
           h('div', { style: { ...faint, fontSize: '12px' } }, state.holidaysSource === 'official'
             ? t('holidays.line', { n: state.holidays.length, at: state.holidaysCheckedAt > 0 ? clock(state.holidaysCheckedAt) : '—' })
             : t('holidays.builtin', { n: state.holidays.length })),
+          h('div', { style: { margin: '10px 0 6px', fontWeight: 500, color: 'var(--dsw-alias-label-primary)' } }, t('update.section')),
+          h('div', { style: { ...faint, fontSize: '12px' } }, t('update.current', { version: VERSION })),
+          updateState === null
+            ? h('button', {
+              type: 'button', style: { ...controlStyle, cursor: 'pointer' }, disabled: updateBusy,
+              onClick: checkUpdate,
+            }, updateBusy ? t('update.checking') : t('update.check'))
+            : h('div', { style: { display: 'grid', gap: '4px' } },
+              updateState.error !== undefined && updateState.error !== null
+                ? h('div', { style: { ...faint, fontSize: '12px' } }, t('update.error', { error: String(updateState.error) }))
+                : h('div', { style: { ...faint, fontSize: '12px' } }, updateState.updateAvailable === true
+                  ? t('update.available', { version: updateState.latest })
+                  : t('update.none')),
+              updateState.updateAvailable === true && (updateState.error === undefined || updateState.error === null)
+                ? updateState.mode === null
+                  ? h('div', { style: { ...faint, fontSize: '12px' } }, t('update.manual'))
+                  : (updateState.application !== undefined && updateState.application !== null
+                    ? h('div', { style: { ...faint, fontSize: '12px' } }, updateState.application === 'applied' || updateState.application === 'reloaded'
+                      ? t('update.done')
+                      : updateState.application === 'restart-required'
+                        ? t('update.restart')
+                        : t('update.failed', { reason: updateState.error ?? updateState.application }))
+                    : h('button', {
+                      type: 'button', style: { ...controlStyle, cursor: 'pointer' }, disabled: updateBusy,
+                      onClick: applyUpdate,
+                    }, updateBusy ? t('update.updating') : t('update.action', { version: updateState.latest })))
+                : null,
+            ),
         ),
       )
     }

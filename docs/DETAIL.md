@@ -81,6 +81,20 @@ Settings — including your providers — live in this browser
 (`localStorage['dsh-peak-tariff/settings']`); a browser holding the former
 package's key adopts it once and drops the old one.
 
+## Version and updates
+
+The detailed dialog ends with **Version and updates**: the running version read
+from the package manifest, and a **Check for updates** button. The check asks the
+Host route `GET /peak-tariff/update`, which reads
+`registry.npmjs.org/dsh-peak-tariff/latest`, compares it with the installed
+version and, when the Host plugin manager is present, asks `listBundles` how this
+installation could be updated (`registry` or `git`; a `link:` install has no
+update mode). A newer version installed from npm shows **Update to {version}**:
+`GET /peak-tariff/update?apply=1` calls the Host plugin manager's
+`updateBundle('dsh-peak-tariff', latest)`; the dialog then reports the outcome
+(applied / restart required / failed) and asks for a window reload or a restart.
+An installation from a local path or git says to update it from there.
+
 ## Layout and build
 
 The web module loader serves exactly one artifact per package, so the sources

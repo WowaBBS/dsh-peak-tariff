@@ -14,7 +14,13 @@
  * `refresh` query bypasses the cache, which is what the settings buttons use:
  * `schedule`/`prices` re-read the page (it carries both), `rates` re-reads FX.
  */
+import { readFileSync } from 'node:fs'
+
 export const name = 'peak-tariff'
+
+/** This package's manifest version, the "current version" of the update check. */
+const PLUGIN_VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
+const UPDATE_URL = 'https://registry.npmjs.org/dsh-peak-tariff/latest'
 
 const PRICING_URL = 'https://api-docs.deepseek.com/quick_start/pricing.md'
 const FX_URL = 'https://open.er-api.com/v6/latest/USD'
@@ -307,29 +313,115 @@ async function readRemote(url, now) {
   }
 }
 
+/** Numeric compare of two dotted versions, prerelease counts as below its release. */
+export function compareVersions(a, b) {
+  const parts = (value) => String(value ?? '').split('-')
+  const [aBase, ...aPre] = parts(a)
+  const [bBase, ...bPre] = parts(b)
+  const aNum = aBase.split('.').map((part) => Number(part) || 0)
+  const bNum = bBase.split('.').map((part) => Number(part) || 0)
+  for (let i = 0; i < Math.max(aNum.length, bNum.length); i += 1) {
+    const diff = (aNum[i] ?? 0) - (bNum[i] ?? 0)
+    if (diff !== 0) return diff > 0 ? 1 : -1
+  }
+  const aSuffix = aPre.join('-')
+  const bSuffix = bPre.join('-')
+  if (aSuffix === bSuffix) return 0
+  if (aSuffix === '') return 1
+  if (bSuffix === '') return -1
+  return aSuffix > bSuffix ? 1 : -1
+}
+
+/** The active plugin manager, when this profile has one (it may be absent). */
+let pluginManager
+
+function jsonResponse(data) {
+  return new Response(JSON.stringify(data), {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  })
+}
+
+/**
+ * Ask the npm registry for the latest release and, when the plugin manager is
+ * present, how this installation can be updated ('registry' or 'git'; null for
+ * a link: or other non-updatable install).
+ */
+async function updateInfo() {
+  const info = { current: PLUGIN_VERSION, latest: null, updateAvailable: false, mode: null, error: null }
+  let latest = null
+  try {
+    const response = await fetch(UPDATE_URL, {
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT),
+      headers: { accept: 'application/json', 'user-agent': `dsh-peak-tariff/${PLUGIN_VERSION}` },
+    })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const body = await response.json()
+    latest = typeof body?.version === 'string' ? body.version : null
+    if (latest === null) throw new Error('version missing')
+  } catch (error) {
+    return { ...info, error: error instanceof Error ? error.message : String(error) }
+  }
+  info.latest = latest
+  info.updateAvailable = compareVersions(latest, PLUGIN_VERSION) > 0
+  if (pluginManager !== undefined) {
+    try {
+      const bundles = await pluginManager.listBundles({ names: ['dsh-peak-tariff'] })
+      const mine = Array.isArray(bundles) ? bundles.find((item) => item.name === 'dsh-peak-tariff') : undefined
+      info.mode = mine?.update ?? null
+      if (mine?.version !== undefined) info.installed = mine.version
+    } catch { /* the manager did not answer; leave the mode unknown */ }
+  }
+  return info
+}
+
 export function apply(ctx) {
+  ctx.inject(['pluginManager'], (scoped) => {
+    pluginManager = scoped.pluginManager
+    scoped.effect(() => () => {
+      if (pluginManager === scoped.pluginManager) pluginManager = undefined
+    }, 'peak-tariff: plugin manager')
+  })
   ctx.inject(['webServer'], (scoped) => {
-    scoped.effect(() => scoped.webServer.register({
-      kind: 'exact',
-      path: '/peak-tariff/state',
-      resource: async (request) => {
-        const now = Date.now()
-        const params = new URL(request.url).searchParams
-        const refresh = params.get('refresh')
-        // The page carries both the windows and the price table.
-        const pageForced = refresh === 'all' || refresh === 'schedule' || refresh === 'prices'
-        const ratesForced = refresh === 'all' || refresh === 'rates'
-        const target = params.get('url')
-        const remote = target === null ? undefined : await readRemote(target, now)
-        await Promise.all([
-          refreshSchedule(now, pageForced),
-          refreshRates(now, ratesForced),
-          refreshHolidays(now, pageForced),
-        ])
-        return new Response(JSON.stringify({ ...stateBody(now), remote }), {
-          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-        })
-      },
-    }), 'peak-tariff: state route')
+    scoped.effect(() => {
+      const offState = scoped.webServer.register({
+        kind: 'exact',
+        path: '/peak-tariff/state',
+        resource: async (request) => {
+          const now = Date.now()
+          const params = new URL(request.url).searchParams
+          const refresh = params.get('refresh')
+          // The page carries both the windows and the price table.
+          const pageForced = refresh === 'all' || refresh === 'schedule' || refresh === 'prices'
+          const ratesForced = refresh === 'all' || refresh === 'rates'
+          const target = params.get('url')
+          const remote = target === null ? undefined : await readRemote(target, now)
+          await Promise.all([
+            refreshSchedule(now, pageForced),
+            refreshRates(now, ratesForced),
+            refreshHolidays(now, pageForced),
+          ])
+          return new Response(JSON.stringify({ ...stateBody(now), remote }), {
+            headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+          })
+        },
+      })
+      const offUpdate = scoped.webServer.register({
+        kind: 'exact',
+        path: '/peak-tariff/update',
+        resource: async (request) => {
+          const applyUpdate = new URL(request.url).searchParams.get('apply') === '1'
+          const info = await updateInfo()
+          if (!applyUpdate || info.error !== null || !info.updateAvailable) return jsonResponse(info)
+          if (info.mode === null || pluginManager === undefined) return jsonResponse({ ...info, application: 'not-updatable' })
+          try {
+            const result = await pluginManager.updateBundle('dsh-peak-tariff', info.latest)
+            return jsonResponse({ ...info, application: result?.result?.application ?? 'unknown' })
+          } catch (error) {
+            return jsonResponse({ ...info, application: 'failed', error: error instanceof Error ? error.message : String(error) })
+          }
+        },
+      })
+      return () => { offState(); offUpdate() }
+    }, 'peak-tariff: routes')
   })
 }

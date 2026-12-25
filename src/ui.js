@@ -890,6 +890,26 @@ export function CurrencyPicker({ t, onClose }) {
 export function DetailDialog({ t, onClose }) {
   const current = useSettings()
   const state = useLive()
+  const [updateState, setUpdateState] = React.useState(null)
+  const [updateBusy, setUpdateBusy] = React.useState(false)
+
+  const checkUpdate = () => {
+    setUpdateBusy(true)
+    fetch('/peak-tariff/update', { headers: { accept: 'application/json' } })
+      .then((response) => response.json())
+      .then((body) => { setUpdateState(body) })
+      .catch((error) => { setUpdateState({ error: String(error) }) })
+      .finally(() => { setUpdateBusy(false) })
+  }
+  const applyUpdate = () => {
+    setUpdateBusy(true)
+    fetch('/peak-tariff/update?apply=1', { headers: { accept: 'application/json' } })
+      .then((response) => response.json())
+      .then((body) => { setUpdateState(body) })
+      .catch(() => { setUpdateState({ application: 'reloaded' }) })
+      .finally(() => { setUpdateBusy(false) })
+  }
+
   const resolved = resolveSchedule(current, state, Date.now())
   const dialogHolidays = Array.isArray(state.holidays) ? state.holidays : []
   const phase = phaseOf(Date.now(), resolved.windows, Math.max(0, Number(current.warnMinutes) || 0), dialogHolidays)
@@ -955,6 +975,34 @@ export function DetailDialog({ t, onClose }) {
       h('div', { style: { ...faint, fontSize: '12px' } }, state.holidaysSource === 'official'
         ? t('holidays.line', { n: state.holidays.length, at: state.holidaysCheckedAt > 0 ? clock(state.holidaysCheckedAt) : '—' })
         : t('holidays.builtin', { n: state.holidays.length })),
+      h('div', { style: { margin: '10px 0 6px', fontWeight: 500, color: 'var(--dsw-alias-label-primary)' } }, t('update.section')),
+      h('div', { style: { ...faint, fontSize: '12px' } }, t('update.current', { version: VERSION })),
+      updateState === null
+        ? h('button', {
+          type: 'button', style: { ...controlStyle, cursor: 'pointer' }, disabled: updateBusy,
+          onClick: checkUpdate,
+        }, updateBusy ? t('update.checking') : t('update.check'))
+        : h('div', { style: { display: 'grid', gap: '4px' } },
+          updateState.error !== undefined && updateState.error !== null
+            ? h('div', { style: { ...faint, fontSize: '12px' } }, t('update.error', { error: String(updateState.error) }))
+            : h('div', { style: { ...faint, fontSize: '12px' } }, updateState.updateAvailable === true
+              ? t('update.available', { version: updateState.latest })
+              : t('update.none')),
+          updateState.updateAvailable === true && (updateState.error === undefined || updateState.error === null)
+            ? updateState.mode === null
+              ? h('div', { style: { ...faint, fontSize: '12px' } }, t('update.manual'))
+              : (updateState.application !== undefined && updateState.application !== null
+                ? h('div', { style: { ...faint, fontSize: '12px' } }, updateState.application === 'applied' || updateState.application === 'reloaded'
+                  ? t('update.done')
+                  : updateState.application === 'restart-required'
+                    ? t('update.restart')
+                    : t('update.failed', { reason: updateState.error ?? updateState.application }))
+                : h('button', {
+                  type: 'button', style: { ...controlStyle, cursor: 'pointer' }, disabled: updateBusy,
+                  onClick: applyUpdate,
+                }, updateBusy ? t('update.updating') : t('update.action', { version: updateState.latest })))
+            : null,
+        ),
     ),
   )
 }

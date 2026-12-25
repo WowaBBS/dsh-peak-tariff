@@ -53,7 +53,10 @@ Settings → General → **Peak tariff**:
 
 **More settings…** opens the detailed dialog: provider tables (built-in and your
 own, with use / clone / move / edit / delete / export), the refresh buttons with a
-named source, and export/import of the provider list as JSON.
+named source, export/import of the provider list as JSON, and **Version and
+updates** — current version, *Check for updates* (the npm registry's latest) and,
+for a plugin installed from npm, *Update to …* that runs the Host plugin manager's
+update.
 
 ## Limitations
 
