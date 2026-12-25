@@ -191,7 +191,7 @@ export function readSelectedModel(selection) {
   return undefined
 }
 
-export function PeakTariffBadge({ t, useProjection }) {
+export function PeakTariffBadge({ t, useProjection, useSession }) {
   const [now, setNow] = React.useState(() => Date.now())
   const [open, setOpen] = React.useState(false)
   const [pinned, setPinned] = React.useState(false)
@@ -199,11 +199,25 @@ export function PeakTariffBadge({ t, useProjection }) {
   const closeTimer = React.useRef(undefined)
   const current = useSettings()
   const state = useLive()
+  const [sessionCost, setSessionCost] = React.useState(null)
+  const sessionId = typeof useSession === 'function' ? useSession((snapshot) => snapshot?.sessionId) : undefined
 
   React.useEffect(() => {
     const timer = setInterval(() => { setNow(Date.now()) }, TICK_INTERVAL)
     return () => { clearInterval(timer) }
   }, [])
+
+  // Exact chat cost from the session log, fetched when the card opens. Until it
+  // arrives (or when the log is unavailable) the card keeps the rough estimate.
+  React.useEffect(() => {
+    if (!open || typeof sessionId !== 'string' || sessionId === '') return
+    let cancelled = false
+    fetch('/peak-tariff/session-cost?session=' + encodeURIComponent(sessionId), { headers: { accept: 'application/json' } })
+      .then((response) => response.json())
+      .then((body) => { if (!cancelled) setSessionCost(body) })
+      .catch(() => { /* keep the estimate */ })
+    return () => { cancelled = true }
+  }, [open, sessionId])
 
   // Hover opens; the short linger lets the pointer cross the gap into the card,
   // which cancels the pending close on its own mouseenter.
@@ -272,6 +286,22 @@ export function PeakTariffBadge({ t, useProjection }) {
         const displayCurrency = rate === undefined ? 'USD' : current.currency
         costLine = t('cost.session', { amount: money(usd * (rate ?? 1), displayCurrency) })
       }
+    }
+  }
+  // Exact chat cost from the session log: every step at its own minute's tariff.
+  let exactLine = null
+  let exactLast = null
+  if (sessionCost !== null && sessionCost.ok === true && typeof sessionCost.usd === 'number') {
+    const exactRate = current.currency === 'USD' ? 1 : state.rates?.[current.currency]
+    const exactCurrency = exactRate === undefined ? 'USD' : current.currency
+    const fmt = (usd) => money(usd * (exactRate ?? 1), exactCurrency)
+    exactLine = t('cost.exact', {
+      amount: fmt(sessionCost.usd),
+      peak: fmt(sessionCost.peakUsd ?? 0),
+      off: fmt(sessionCost.offUsd ?? 0),
+    })
+    if (sessionCost.last !== null && sessionCost.last !== undefined && typeof sessionCost.last.usd === 'number') {
+      exactLast = t('cost.last', { amount: fmt(sessionCost.last.usd) })
     }
   }
   let sourceLine
@@ -343,7 +373,10 @@ export function PeakTariffBadge({ t, useProjection }) {
         h('div', { style: faint }, t('windows.local', { windows: windowsText(local) })),
         h('div', { style: { marginTop: '4px', color: 'var(--dsw-alias-label-primary)' } }, line),
         h('div', { style: faint }, t('model.line', { model: selectedModel === undefined ? t('model.unknown') : selectedModel })),
-        costLine === null ? null : h('div', { style: faint }, costLine),
+        exactLine === null
+          ? (costLine === null ? null : h('div', { style: faint }, costLine))
+          : h('div', { style: faint }, exactLine),
+        exactLast === null ? null : h('div', { style: faint }, exactLast),
         h(PriceBlock, {
           prices: resolved.prices,
           phase,

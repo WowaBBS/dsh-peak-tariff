@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'peakTariff'
     /** Shown in the dialog header so a stale window is obvious; the build checks it. */
-    const VERSION = '1.9.0'
+    const VERSION = '1.10.0'
     const SETTINGS_KEY = 'dsh-peak-tariff/settings'
     const LEGACY_SETTINGS_KEY = 'dsh-offpeak-badge/settings'
     const STATE_URL = '/peak-tariff/state'
@@ -214,6 +214,8 @@ window.__ModuleLoader__.load({
     'update.restart': 'Updated. Restart DeepSeek Harness to load the new version.',
     'update.failed': 'Update failed: {reason}',
     'update.error': 'Could not check: {error}',
+    'cost.exact': 'Chat cost: {amount} · peak {peak} · off-peak {off}',
+    'cost.last': 'Last request: {amount}',
     }
 
     /** Chinese copy. */
@@ -381,6 +383,8 @@ window.__ModuleLoader__.load({
     'update.restart': '已更新。重启 DeepSeek Harness 以加载新版本。',
     'update.failed': '更新失败：{reason}',
     'update.error': '检查失败：{error}',
+    'cost.exact': '聊天费用：{amount} · 高峰 {peak} · 空闲 {off}',
+    'cost.last': '上次请求：{amount}',
     }
 
     /** Russian copy. */
@@ -548,6 +552,8 @@ window.__ModuleLoader__.load({
     'update.restart': 'Обновлено. Перезапустите DeepSeek Harness, чтобы загрузить новую версию.',
     'update.failed': 'Не удалось обновить: {reason}',
     'update.error': 'Не удалось проверить: {error}',
+    'cost.exact': 'Стоимость чата: {amount} · пик {peak} · непик {off}',
+    'cost.last': 'Последний запрос: {amount}',
     }
 
     /** Japanese copy. */
@@ -715,6 +721,8 @@ window.__ModuleLoader__.load({
     'update.restart': '更新しました。DeepSeek Harness を再起動してください。',
     'update.failed': '更新に失敗しました：{reason}',
     'update.error': '確認に失敗しました：{error}',
+    'cost.exact': 'チャット費用：{amount} · ピーク {peak} · オフピーク {off}',
+    'cost.last': '最新のリクエスト：{amount}',
     }
 
     /** Pure schedule arithmetic: phases, transitions, window parsing, and which windows apply. */
@@ -1440,7 +1448,7 @@ window.__ModuleLoader__.load({
       return undefined
     }
 
-    function PeakTariffBadge({ t, useProjection }) {
+    function PeakTariffBadge({ t, useProjection, useSession }) {
       const [now, setNow] = React.useState(() => Date.now())
       const [open, setOpen] = React.useState(false)
       const [pinned, setPinned] = React.useState(false)
@@ -1448,11 +1456,25 @@ window.__ModuleLoader__.load({
       const closeTimer = React.useRef(undefined)
       const current = useSettings()
       const state = useLive()
+      const [sessionCost, setSessionCost] = React.useState(null)
+      const sessionId = typeof useSession === 'function' ? useSession((snapshot) => snapshot?.sessionId) : undefined
 
       React.useEffect(() => {
         const timer = setInterval(() => { setNow(Date.now()) }, TICK_INTERVAL)
         return () => { clearInterval(timer) }
       }, [])
+
+      // Exact chat cost from the session log, fetched when the card opens. Until it
+      // arrives (or when the log is unavailable) the card keeps the rough estimate.
+      React.useEffect(() => {
+        if (!open || typeof sessionId !== 'string' || sessionId === '') return
+        let cancelled = false
+        fetch('/peak-tariff/session-cost?session=' + encodeURIComponent(sessionId), { headers: { accept: 'application/json' } })
+          .then((response) => response.json())
+          .then((body) => { if (!cancelled) setSessionCost(body) })
+          .catch(() => { /* keep the estimate */ })
+        return () => { cancelled = true }
+      }, [open, sessionId])
 
       // Hover opens; the short linger lets the pointer cross the gap into the card,
       // which cancels the pending close on its own mouseenter.
@@ -1521,6 +1543,22 @@ window.__ModuleLoader__.load({
             const displayCurrency = rate === undefined ? 'USD' : current.currency
             costLine = t('cost.session', { amount: money(usd * (rate ?? 1), displayCurrency) })
           }
+        }
+      }
+      // Exact chat cost from the session log: every step at its own minute's tariff.
+      let exactLine = null
+      let exactLast = null
+      if (sessionCost !== null && sessionCost.ok === true && typeof sessionCost.usd === 'number') {
+        const exactRate = current.currency === 'USD' ? 1 : state.rates?.[current.currency]
+        const exactCurrency = exactRate === undefined ? 'USD' : current.currency
+        const fmt = (usd) => money(usd * (exactRate ?? 1), exactCurrency)
+        exactLine = t('cost.exact', {
+          amount: fmt(sessionCost.usd),
+          peak: fmt(sessionCost.peakUsd ?? 0),
+          off: fmt(sessionCost.offUsd ?? 0),
+        })
+        if (sessionCost.last !== null && sessionCost.last !== undefined && typeof sessionCost.last.usd === 'number') {
+          exactLast = t('cost.last', { amount: fmt(sessionCost.last.usd) })
         }
       }
       let sourceLine
@@ -1592,7 +1630,10 @@ window.__ModuleLoader__.load({
             h('div', { style: faint }, t('windows.local', { windows: windowsText(local) })),
             h('div', { style: { marginTop: '4px', color: 'var(--dsw-alias-label-primary)' } }, line),
             h('div', { style: faint }, t('model.line', { model: selectedModel === undefined ? t('model.unknown') : selectedModel })),
-            costLine === null ? null : h('div', { style: faint }, costLine),
+            exactLine === null
+              ? (costLine === null ? null : h('div', { style: faint }, costLine))
+              : h('div', { style: faint }, exactLine),
+            exactLast === null ? null : h('div', { style: faint }, exactLast),
             h(PriceBlock, {
               prices: resolved.prices,
               phase,

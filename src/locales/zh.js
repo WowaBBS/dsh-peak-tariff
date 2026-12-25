@@ -163,4 +163,6 @@ export const zh = {
 'update.restart': '已更新。重启 DeepSeek Harness 以加载新版本。',
 'update.failed': '更新失败：{reason}',
 'update.error': '检查失败：{error}',
+'cost.exact': '聊天费用：{amount} · 高峰 {peak} · 空闲 {off}',
+'cost.last': '上次请求：{amount}',
 }

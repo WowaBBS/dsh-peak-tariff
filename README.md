@@ -64,10 +64,12 @@ update.
   holiday-cn calendar (State Council announcements) through jsDelivr / GitHub
   mirrors, with a built-in table for the years it knows offline. On a holiday the
   price is off-peak all day; make-up workdays that fall on a weekend stay off-peak.
-- Prices are list prices, not a bill: no account credits, no mid-session model
-  switch accounting.
-- Session cost is priced at the current tariff; a session that spanned both peak
-  and off-peak hours is therefore an estimate, not an invoice.
+- Prices are list prices, not a bill: no account credits.
+- Chat cost comes from the session log: every logged request is priced at the
+  tariff of its own minute and the model of its step (peak / off-peak split and
+  the last request included). When the log cannot be read the card falls back to
+  the token totals at the current tariff. Subagent sessions and web search fees are
+  not counted yet, so the figure is still an estimate, not an invoice.
 - A provider page is read only on demand, and only when it carries the same
   "Peak hours are …" sentence and price-table shape.
 - The card is positioned with CSS anchor positioning, which the Harness shell

@@ -163,4 +163,6 @@ export const en = {
 'update.restart': 'Updated. Restart DeepSeek Harness to load the new version.',
 'update.failed': 'Update failed: {reason}',
 'update.error': 'Could not check: {error}',
+'cost.exact': 'Chat cost: {amount} · peak {peak} · off-peak {off}',
+'cost.last': 'Last request: {amount}',
 }

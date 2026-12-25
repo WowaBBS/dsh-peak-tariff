@@ -163,4 +163,6 @@ export const ru = {
 'update.restart': 'Обновлено. Перезапустите DeepSeek Harness, чтобы загрузить новую версию.',
 'update.failed': 'Не удалось обновить: {reason}',
 'update.error': 'Не удалось проверить: {error}',
+'cost.exact': 'Стоимость чата: {amount} · пик {peak} · непик {off}',
+'cost.last': 'Последний запрос: {amount}',
 }

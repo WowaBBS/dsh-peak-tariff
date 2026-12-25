@@ -14,7 +14,10 @@
  * `refresh` query bypasses the cache, which is what the settings buttons use:
  * `schedule`/`prices` re-read the page (it carries both), `rates` re-reads FX.
  */
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import * as zlib from 'node:zlib'
 
 export const name = 'peak-tariff'
 
@@ -374,6 +377,149 @@ async function updateInfo() {
   return info
 }
 
+// --- exact chat cost from the session log -----------------------------------
+
+/** Session logs live under $DSH_HOME/sessions/<workspace>/session-<id>/. */
+function sessionsRoot() {
+  return join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'sessions')
+}
+
+function locateSessionLog(sessionId) {
+  if (typeof sessionId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(sessionId)) return undefined
+  let buckets
+  try { buckets = readdirSync(sessionsRoot(), { withFileTypes: true }) } catch { return undefined }
+  for (const bucket of buckets) {
+    if (!bucket.isDirectory()) continue
+    const dir = join(sessionsRoot(), bucket.name, 'session-' + sessionId)
+    let names
+    try { names = readdirSync(dir) } catch { continue }
+    const logs = names.filter((name) => name.startsWith('session.') && name.includes('.jsonl')).sort()
+    if (logs.length === 0) continue
+    const name = logs[logs.length - 1]
+    return { path: join(dir, name), compressed: name.endsWith('.zstd') }
+  }
+  return undefined
+}
+
+function readSessionLog(located) {
+  const buffer = readFileSync(located.path)
+  if (!located.compressed) return buffer.toString('utf8')
+  if (typeof zlib.zstdDecompressSync !== 'function') throw new Error('zstd is unavailable in this Node runtime')
+  return zlib.zstdDecompressSync(buffer).toString('utf8')
+}
+
+/**
+ * Usage events of a session log: every assistant message with its own time and
+ * token counts, with the model of the last request header before it.
+ */
+export function parseUsageEvents(text) {
+  const events = []
+  let model = null
+  const count = (value) => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0)
+  for (const line of String(text).split('\n')) {
+    if (line.trim() === '') continue
+    let event
+    try { event = JSON.parse(line) } catch { continue }
+    if (event === null || typeof event !== 'object') continue
+    if (event.type === 'request/header') {
+      const next = event.data?.header?.config?.model
+      if (typeof next === 'string' && next !== '') model = next
+    } else if (event.type === 'assistant/message') {
+      const usage = event.data?.usage
+      if (usage === null || typeof usage !== 'object') continue
+      events.push({
+        time: Number(event.time) || 0,
+        model,
+        input: count(usage.inputTokens),
+        output: count(usage.outputTokens),
+        cacheRead: count(usage.cacheReadTokens),
+        cacheWrite: count(usage.cacheWriteTokens),
+      })
+    }
+  }
+  return events
+}
+
+/** Whether an instant falls into a peak window on a working, non-holiday weekday. */
+export function isPeakAt(at, windows, holidays) {
+  const date = new Date(at)
+  const day = date.getUTCDay()
+  if (day === 0 || day === 6) return false
+  if (Array.isArray(holidays) && holidays.length > 0 && holidays.includes(date.toISOString().slice(0, 10))) return false
+  const minute = date.getUTCHours() * 60 + date.getUTCMinutes()
+  for (const [start, end] of windows) if (minute >= start && minute < end) return true
+  return false
+}
+
+/** The price list row that fits a model id from a request header. */
+function priceModelFor(name, models) {
+  if (!Array.isArray(models) || models.length === 0) return undefined
+  if (typeof name === 'string' && name !== '') {
+    const lower = name.toLowerCase()
+    const exact = models.find((model) => String(model.id).toLowerCase() === lower)
+    if (exact !== undefined) return exact
+    const related = models.find((model) => lower.includes(String(model.id).toLowerCase()) || String(model.id).toLowerCase().includes(lower))
+    if (related !== undefined) return related
+    if (lower.includes('flash')) return models.find((model) => String(model.id).includes('flash')) ?? models[0]
+  }
+  return models[0]
+}
+
+/** Price every usage event at the tariff of its own minute and the model of its step. */
+export function costOfEvents(events, models, windows, holidays) {
+  const summary = {
+    requests: events.length,
+    usd: 0, peakUsd: 0, offUsd: 0,
+    tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    models: [],
+    last: null,
+  }
+  let last = null
+  for (const event of events) {
+    const model = priceModelFor(event.model, models)
+    if (model === undefined) continue
+    const peak = isPeakAt(event.time, windows ?? BUILTIN_WINDOWS, holidays)
+    const set = peak ? model.peak : model.off
+    const usd = (event.input * set.input + event.cacheRead * set.cacheRead + event.cacheWrite * set.input + event.output * set.output) / 1e6
+    summary.usd += usd
+    if (peak) summary.peakUsd += usd
+    else summary.offUsd += usd
+    summary.tokens.input += event.input
+    summary.tokens.output += event.output
+    summary.tokens.cacheRead += event.cacheRead
+    summary.tokens.cacheWrite += event.cacheWrite
+    let row = summary.models.find((item) => item.id === model.id)
+    if (row === undefined) { row = { id: model.id, usd: 0, requests: 0 }; summary.models.push(row) }
+    row.usd += usd
+    row.requests += 1
+    last = { time: event.time, model: model.id, usd }
+  }
+  summary.last = last
+  return summary
+}
+
+const sessionCostCache = new Map()
+
+/** Exact cost of one session, recomputed only when its log file changed. */
+function sessionCost(sessionId, now) {
+  const located = locateSessionLog(sessionId)
+  if (located === undefined) return { ok: false, sessionId, error: 'no-log' }
+  let stat
+  try { stat = statSync(located.path) } catch { return { ok: false, sessionId, error: 'no-log' } }
+  const cached = sessionCostCache.get(sessionId)
+  if (cached !== undefined && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached.result
+  try {
+    const text = readSessionLog(located)
+    const events = parseUsageEvents(text)
+    const result = { ok: true, sessionId, computedAt: now, ...costOfEvents(events, priceCache.models, windowCache.windows, holidayCache.dates) }
+    if (sessionCostCache.size > 32) sessionCostCache.delete(sessionCostCache.keys().next().value)
+    sessionCostCache.set(sessionId, { mtimeMs: stat.mtimeMs, size: stat.size, result })
+    return result
+  } catch (error) {
+    return { ok: false, sessionId, error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
 export function apply(ctx) {
   ctx.inject(['pluginManager'], (scoped) => {
     pluginManager = scoped.pluginManager
@@ -421,7 +567,16 @@ export function apply(ctx) {
           }
         },
       })
-      return () => { offState(); offUpdate() }
+      const offCost = scoped.webServer.register({
+        kind: 'exact',
+        path: '/peak-tariff/session-cost',
+        resource: async (request) => {
+          const session = new URL(request.url).searchParams.get('session')
+          if (session === null || session === '') return jsonResponse({ ok: false, error: 'session required' })
+          return jsonResponse(sessionCost(session, Date.now()))
+        },
+      })
+      return () => { offState(); offUpdate(); offCost() }
     }, 'peak-tariff: routes')
   })
 }

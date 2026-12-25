@@ -15,9 +15,10 @@
 
 ## Known gaps (from earlier reviews)
 
-- [ ] Cost of the last request. The client `tokenUsage` projection exposes the
-  session totals only; the per-step `last` buckets stay on the Host, so an exact
-  figure needs a Host route that reads the session log.
+- [x] Cost of the last request and the exact chat cost (1.10.0): the Host reads
+  the session log (`/peak-tariff/session-cost?session=`) and prices every
+  `assistant/message` at the tariff of its own minute and its own model.
+- [ ] Subagent sessions and web search fees in the chat cost.
 - [x] Chinese public holidays (1.8.0): holiday-cn calendar via four mirrors plus a
   built-in 2026–2027 fallback; a holiday weekday is off-peak all day.
 - [ ] Npm publishing with a bypass-2FA token is deprecated from January 2027;

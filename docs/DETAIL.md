@@ -117,6 +117,23 @@ Run `node build.mjs` after editing `src/`. The build strips the leading
 locale dictionary misses or adds a key relative to English, or when a literal
 `t('key')` names a key no dictionary carries.
 
+## Chat cost
+
+The badge card shows the exact cost of the current chat when the Host can read
+its log. `GET /peak-tariff/session-cost?session=<id>` looks for
+`$DSH_HOME/sessions/<workspace>/session-<id>/session.*.jsonl[.zstd]`, decompresses
+it (zstd via `node:zlib`) and walks the events: every `assistant/message` carries
+`time` and its `usage` (inputTokens, outputTokens, cacheReadTokens,
+cacheWriteTokens); the model of a step is the `config.model` of the last
+`request/header` before it. Each request is priced at the tariff of its own
+minute (the same windows, weekends and holidays the badge uses) and its own
+model. The reply is `{ ok, usd, peakUsd, offUsd, requests, tokens, models,
+last: { time, model, usd } }`, cached per session until the log's mtime/size
+changes. The card renders `Chat cost: … · peak … · off-peak …` and
+`Last request: …` in the chosen currency. When the log is missing or unreadable
+the card keeps the older estimate: session `tokenUsage` totals at the current
+tariff. Subagent sessions and web search fees are not included yet.
+
 ## Holidays
 
 Chinese public holidays are off-peak for the whole day, so on a holiday weekday

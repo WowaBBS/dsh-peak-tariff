@@ -163,4 +163,6 @@ export const ja = {
 'update.restart': '更新しました。DeepSeek Harness を再起動してください。',
 'update.failed': '更新に失敗しました：{reason}',
 'update.error': '確認に失敗しました：{error}',
+'cost.exact': 'チャット費用：{amount} · ピーク {peak} · オフピーク {off}',
+'cost.last': '最新のリクエスト：{amount}',
 }
