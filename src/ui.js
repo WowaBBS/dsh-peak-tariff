@@ -207,17 +207,19 @@ export function PeakTariffBadge({ t, useProjection, useSession }) {
     return () => { clearInterval(timer) }
   }, [])
 
-  // Exact chat cost from the session log, fetched when the card opens. Until it
-  // arrives (or when the log is unavailable) the card keeps the rough estimate.
+  // Exact chat cost from the session log, fetched as soon as the session is
+  // known and refreshed every 30 s and on every card open. Until it arrives (or
+  // when the log is unavailable) the card keeps the rough estimate.
+  const costBucket = Math.floor(now / 30000)
   React.useEffect(() => {
-    if (!open || typeof sessionId !== 'string' || sessionId === '') return
+    if (typeof sessionId !== 'string' || sessionId === '') return
     let cancelled = false
     fetch('/peak-tariff/session-cost?session=' + encodeURIComponent(sessionId), { headers: { accept: 'application/json' } })
       .then((response) => response.json())
       .then((body) => { if (!cancelled) setSessionCost(body) })
       .catch(() => { /* keep the estimate */ })
     return () => { cancelled = true }
-  }, [open, sessionId])
+  }, [open, sessionId, costBucket])
 
   // Hover opens; the short linger lets the pointer cross the gap into the card,
   // which cancels the pending close on its own mouseenter.

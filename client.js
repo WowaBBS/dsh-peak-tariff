@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'peakTariff'
     /** Shown in the dialog header so a stale window is obvious; the build checks it. */
-    const VERSION = '1.10.1'
+    const VERSION = '1.10.2'
     const SETTINGS_KEY = 'dsh-peak-tariff/settings'
     const LEGACY_SETTINGS_KEY = 'dsh-offpeak-badge/settings'
     const STATE_URL = '/peak-tariff/state'
@@ -1464,17 +1464,19 @@ window.__ModuleLoader__.load({
         return () => { clearInterval(timer) }
       }, [])
 
-      // Exact chat cost from the session log, fetched when the card opens. Until it
-      // arrives (or when the log is unavailable) the card keeps the rough estimate.
+      // Exact chat cost from the session log, fetched as soon as the session is
+      // known and refreshed every 30 s and on every card open. Until it arrives (or
+      // when the log is unavailable) the card keeps the rough estimate.
+      const costBucket = Math.floor(now / 30000)
       React.useEffect(() => {
-        if (!open || typeof sessionId !== 'string' || sessionId === '') return
+        if (typeof sessionId !== 'string' || sessionId === '') return
         let cancelled = false
         fetch('/peak-tariff/session-cost?session=' + encodeURIComponent(sessionId), { headers: { accept: 'application/json' } })
           .then((response) => response.json())
           .then((body) => { if (!cancelled) setSessionCost(body) })
           .catch(() => { /* keep the estimate */ })
         return () => { cancelled = true }
-      }, [open, sessionId])
+      }, [open, sessionId, costBucket])
 
       // Hover opens; the short linger lets the pointer cross the gap into the card,
       // which cancels the pending close on its own mouseenter.
