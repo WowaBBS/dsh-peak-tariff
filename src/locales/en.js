@@ -36,7 +36,7 @@ export const en = {
   'source.userInvalid': 'Schedule for {provider} could not be read - using the built-in one.',
   'source.userMissing': 'That provider was removed - using DeepSeek.',
   'hint': 'Settings: General → Peak tariff.',
-  'note': 'Chinese public holidays are not accounted for here.',
+  'note': 'Chinese public holidays are taken into account (holiday-cn calendar).',
   'left.hoursMinutes': '{h} h {m} min',
   'left.minutes': '{m} min',
   'left.lessMinute': 'less than a minute',
@@ -147,4 +147,6 @@ export const en = {
 'cost.session': 'This session ≈ {amount}',
 'provider.clone': 'Clone',
 'provider.cloned': 'Cloned {name}',
+'holidays.line': 'Chinese holidays: {n} dates, checked {at}.',
+'holidays.builtin': 'Chinese holidays: built-in calendar ({n} dates).',
 }

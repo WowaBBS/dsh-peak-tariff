@@ -18,7 +18,7 @@
 - [ ] Cost of the last request. The client `tokenUsage` projection exposes the
   session totals only; the per-step `last` buckets stay on the Host, so an exact
   figure needs a Host route that reads the session log.
-- [ ] Chinese public holidays are not accounted for: on a holiday weekday the
-  badge still reports peak.
+- [x] Chinese public holidays (1.8.0): holiday-cn calendar via four mirrors plus a
+  built-in 2026–2027 fallback; a holiday weekday is off-peak all day.
 - [ ] Npm publishing with a bypass-2FA token is deprecated from January 2027;
   the workflow will need staged publishing after that.

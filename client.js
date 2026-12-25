@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'peakTariff'
     /** Shown in the dialog header so a stale window is obvious; the build checks it. */
-    const VERSION = '1.7.1'
+    const VERSION = '1.8.0'
     const SETTINGS_KEY = 'dsh-peak-tariff/settings'
     const LEGACY_SETTINGS_KEY = 'dsh-offpeak-badge/settings'
     const STATE_URL = '/peak-tariff/state'
@@ -87,7 +87,7 @@ window.__ModuleLoader__.load({
       'source.userInvalid': 'Schedule for {provider} could not be read - using the built-in one.',
       'source.userMissing': 'That provider was removed - using DeepSeek.',
       'hint': 'Settings: General → Peak tariff.',
-      'note': 'Chinese public holidays are not accounted for here.',
+      'note': 'Chinese public holidays are taken into account (holiday-cn calendar).',
       'left.hoursMinutes': '{h} h {m} min',
       'left.minutes': '{m} min',
       'left.lessMinute': 'less than a minute',
@@ -198,6 +198,8 @@ window.__ModuleLoader__.load({
     'cost.session': 'This session ≈ {amount}',
     'provider.clone': 'Clone',
     'provider.cloned': 'Cloned {name}',
+    'holidays.line': 'Chinese holidays: {n} dates, checked {at}.',
+    'holidays.builtin': 'Chinese holidays: built-in calendar ({n} dates).',
     }
 
     /** Chinese copy. */
@@ -238,7 +240,7 @@ window.__ModuleLoader__.load({
       'source.userInvalid': '{provider} 的时段无法解析——使用内置时段。',
       'source.userMissing': '该供应商已被删除——使用 DeepSeek。',
       'hint': '设置：通用 → 高峰时段资费。',
-      'note': '此处未计入中国法定节假日。',
+      'note': '已计入中国法定节假日（holiday-cn 日历）。',
       'left.hoursMinutes': '{h} 小时 {m} 分',
       'left.minutes': '{m} 分',
       'left.lessMinute': '不到一分钟',
@@ -349,6 +351,8 @@ window.__ModuleLoader__.load({
     'cost.session': '本会话约 {amount}',
     'provider.clone': '克隆',
     'provider.cloned': '已克隆 {name}',
+    'holidays.line': '中国节假日：{n} 个日期，{at} 已核对。',
+    'holidays.builtin': '中国节假日：内置日历（{n} 个日期）。',
     }
 
     /** Russian copy. */
@@ -389,7 +393,7 @@ window.__ModuleLoader__.load({
       'source.userInvalid': 'График {provider} разобрать не удалось — используется встроенный.',
       'source.userMissing': 'Этот провайдер удалён — используется DeepSeek.',
       'hint': 'Настройки: Общие → «Пиковые часы и тариф».',
-      'note': 'Праздники КНР здесь не учитываются.',
+      'note': 'Праздники КНР учитываются (календарь holiday-cn).',
       'left.hoursMinutes': '{h} ч {m} мин',
       'left.minutes': '{m} мин',
       'left.lessMinute': 'меньше минуты',
@@ -500,6 +504,8 @@ window.__ModuleLoader__.load({
     'cost.session': 'За сессию ≈ {amount}',
     'provider.clone': 'Клонировать',
     'provider.cloned': 'Клонирован {name}',
+    'holidays.line': 'Праздники КНР: {n} дат, сверено {at}.',
+    'holidays.builtin': 'Праздники КНР: встроенный календарь ({n} дат).',
     }
 
     /** Japanese copy. */
@@ -540,7 +546,7 @@ window.__ModuleLoader__.load({
       'source.userInvalid': '{provider} の時間帯を読み取れません。内蔵を使用します。',
       'source.userMissing': 'このプロバイダーは削除されました。DeepSeek を使用します。',
       'hint': '設定：一般 →「ピーク料金」。',
-      'note': '中国の祝日は考慮していません。',
+      'note': '中国の祝日を考慮しています（holiday-cn カレンダー）。',
       'left.hoursMinutes': '{h} 時間 {m} 分',
       'left.minutes': '{m} 分',
       'left.lessMinute': '1分未満',
@@ -651,6 +657,8 @@ window.__ModuleLoader__.load({
     'cost.session': 'このセッション ≈ {amount}',
     'provider.clone': '複製',
     'provider.cloned': '{name} を複製しました',
+    'holidays.line': '中国の祝日：{n} 日分、{at} に確認。',
+    'holidays.builtin': '中国の祝日：内蔵カレンダー（{n} 日分）。',
     }
 
     /** Pure schedule arithmetic: phases, transitions, window parsing, and which windows apply. */
@@ -671,9 +679,16 @@ window.__ModuleLoader__.load({
       return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
     }
 
-    function phaseOf(at, windows, warnMinutes) {
+    /**
+     * @param holidays - optional list of UTC dates (YYYY-MM-DD) that are Chinese
+     *   public holidays: the price is off-peak for the whole day, so a weekday in
+     *   that list has no peak window. The list stays empty while the calendar could
+     *   not be read.
+     */
+    function phaseOf(at, windows, warnMinutes, holidays) {
       const { day, minute } = utcParts(at)
       if (day === 0 || day === 6) return 'off'
+      if (Array.isArray(holidays) && holidays.length > 0 && holidays.includes(new Date(at).toISOString().slice(0, 10))) return 'off'
       for (const [start, end] of windows) {
         if (minute >= start && minute < end) return 'peak'
         if (warnMinutes > 0 && minute >= start - warnMinutes && minute < start) return 'soon'
@@ -690,26 +705,28 @@ window.__ModuleLoader__.load({
         offsets.push(start, end)
       }
       const result = []
-      for (let day = 0; day <= 7; day += 1) {
+      // A stretch of Chinese holidays can hide peak windows for more than a week
+      // (National Day plus weekends), so look two weeks ahead.
+      for (let day = 0; day <= 14; day += 1) {
         for (const offset of offsets) result.push(midnight + day * DAY + offset * MINUTE)
       }
       return result.sort((left, right) => left - right)
     }
 
     /** The next instant whose phase differs from the current one. */
-    function nextTransition(at, windows, warnMinutes) {
-      const current = phaseOf(at, windows, warnMinutes)
+    function nextTransition(at, windows, warnMinutes, holidays) {
+      const current = phaseOf(at, windows, warnMinutes, holidays)
       for (const candidate of boundariesFrom(at, windows, warnMinutes)) {
         if (candidate <= at) continue
-        if (phaseOf(candidate, windows, warnMinutes) !== current) return candidate
+        if (phaseOf(candidate, windows, warnMinutes, holidays) !== current) return candidate
       }
       return at + DAY
     }
 
     /** The next instant a peak window opens, regardless of the current phase. */
-    function nextPeakStart(at, windows) {
+    function nextPeakStart(at, windows, holidays) {
       for (const candidate of boundariesFrom(at, windows, 0)) {
-        if (candidate > at && phaseOf(candidate, windows, 0) === 'peak' && phaseOf(candidate - MINUTE, windows, 0) !== 'peak') {
+        if (candidate > at && phaseOf(candidate, windows, 0, holidays) === 'peak' && phaseOf(candidate - MINUTE, windows, 0, holidays) !== 'peak') {
           return candidate
         }
       }
@@ -1101,6 +1118,10 @@ window.__ModuleLoader__.load({
       ratesCheckedAt: 0,
       ratesError: null,
       remote: null,
+      /** Chinese public holidays (UTC dates) from the Host calendar. */
+      holidays: [],
+      holidaysSource: null,
+      holidaysCheckedAt: 0,
       refreshing: null,
     }
 
@@ -1148,6 +1169,9 @@ window.__ModuleLoader__.load({
           ratesCheckedAt: Number(body.ratesCheckedAt) || 0,
           ratesError: body.ratesError ?? null,
           remote: body.remote ?? null,
+          holidays: Array.isArray(body.holidays?.dates) ? body.holidays.dates : live.holidays,
+          holidaysSource: body.holidays?.source ?? live.holidaysSource,
+          holidaysCheckedAt: Number(body.holidays?.checkedAt) || live.holidaysCheckedAt,
           refreshing: null,
         })
       } catch (error) {
@@ -1398,8 +1422,9 @@ window.__ModuleLoader__.load({
       const resolved = resolveSchedule(effective, state, now)
       const windows = resolved.windows
       const warn = Math.max(0, Number(current.warnMinutes) || 0)
-      const phase = phaseOf(now, windows, warn)
-      const changeAt = nextTransition(now, windows, warn)
+      const holidays = Array.isArray(state.holidays) ? state.holidays : []
+      const phase = phaseOf(now, windows, warn, holidays)
+      const changeAt = nextTransition(now, windows, warn, holidays)
       const left = leftText(Math.max(0, changeAt - now), t)
       const label = t(`state.${phase}`)
       const providerName = resolved.providerName ?? t(`provider.${effective.provider}`)
@@ -1410,7 +1435,7 @@ window.__ModuleLoader__.load({
       } else if (phase === 'soon') {
         line = t('now.soon', { at: clock(changeAt), left })
       } else {
-        const peakAt = nextPeakStart(now, windows)
+        const peakAt = nextPeakStart(now, windows, holidays)
         const peakLeft = leftText(Math.max(0, peakAt - now), t)
         line = warn > 0
           ? t('now.off', { warnAt: clock(changeAt), warnLeft: left, peakAt: clock(peakAt), peakLeft })
@@ -2048,7 +2073,8 @@ window.__ModuleLoader__.load({
       const current = useSettings()
       const state = useLive()
       const resolved = resolveSchedule(current, state, Date.now())
-      const phase = phaseOf(Date.now(), resolved.windows, Math.max(0, Number(current.warnMinutes) || 0))
+      const dialogHolidays = Array.isArray(state.holidays) ? state.holidays : []
+      const phase = phaseOf(Date.now(), resolved.windows, Math.max(0, Number(current.warnMinutes) || 0), dialogHolidays)
 
       const refresh = (kind) => { void refreshLive(kind, targetUrl === null ? undefined : targetUrl) }
       const activeUser = typeof current.provider === 'string' && current.provider.startsWith('user:')
@@ -2085,7 +2111,7 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', style: controlStyle, onClick: onClose, 'aria-label': t('action.close') }, '×')),
           h('div', { style: { ...faint, fontSize: '12px' } }, t('settings.preview', {
             state: t(`state.${phase}`),
-            left: leftText(Math.max(0, nextTransition(Date.now(), resolved.windows, Math.max(0, Number(current.warnMinutes) || 0)) - Date.now()), t),
+            left: leftText(Math.max(0, nextTransition(Date.now(), resolved.windows, Math.max(0, Number(current.warnMinutes) || 0), dialogHolidays) - Date.now()), t),
           })),
           h('div', { style: { margin: '10px 0 6px', fontWeight: 500, color: 'var(--dsw-alias-label-primary)' } }, t('provider.section')),
           h(ProviderEditor, { t, current, state }),
@@ -2108,6 +2134,9 @@ window.__ModuleLoader__.load({
           h('div', { style: { ...faint, fontSize: '12px' } }, state.rates === null
             ? t('prices.noRates')
             : t('prices.ratesChecked', { source: state.ratesSource ?? '—', at: state.ratesCheckedAt > 0 ? clock(state.ratesCheckedAt) : '—' })),
+          h('div', { style: { ...faint, fontSize: '12px' } }, state.holidaysSource === 'official'
+            ? t('holidays.line', { n: state.holidays.length, at: state.holidaysCheckedAt > 0 ? clock(state.holidaysCheckedAt) : '—' })
+            : t('holidays.builtin', { n: state.holidays.length })),
         ),
       )
     }
@@ -2126,8 +2155,9 @@ window.__ModuleLoader__.load({
 
       const warn = Math.max(0, Number(current.warnMinutes) || 0)
       const resolved = resolveSchedule(current, state, now)
-      const phase = phaseOf(now, resolved.windows, warn)
-      const changeAt = nextTransition(now, resolved.windows, warn)
+      const rowHolidays = Array.isArray(state.holidays) ? state.holidays : []
+      const phase = phaseOf(now, resolved.windows, warn, rowHolidays)
+      const changeAt = nextTransition(now, resolved.windows, warn, rowHolidays)
       const preview = t('settings.preview', {
         state: t(`state.${phase}`),
         left: leftText(Math.max(0, changeAt - now), t),

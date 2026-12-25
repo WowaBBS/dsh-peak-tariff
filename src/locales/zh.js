@@ -36,7 +36,7 @@ export const zh = {
   'source.userInvalid': '{provider} 的时段无法解析——使用内置时段。',
   'source.userMissing': '该供应商已被删除——使用 DeepSeek。',
   'hint': '设置：通用 → 高峰时段资费。',
-  'note': '此处未计入中国法定节假日。',
+  'note': '已计入中国法定节假日（holiday-cn 日历）。',
   'left.hoursMinutes': '{h} 小时 {m} 分',
   'left.minutes': '{m} 分',
   'left.lessMinute': '不到一分钟',
@@ -147,4 +147,6 @@ export const zh = {
 'cost.session': '本会话约 {amount}',
 'provider.clone': '克隆',
 'provider.cloned': '已克隆 {name}',
+'holidays.line': '中国节假日：{n} 个日期，{at} 已核对。',
+'holidays.builtin': '中国节假日：内置日历（{n} 个日期）。',
 }

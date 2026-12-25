@@ -36,7 +36,7 @@ export const ja = {
   'source.userInvalid': '{provider} の時間帯を読み取れません。内蔵を使用します。',
   'source.userMissing': 'このプロバイダーは削除されました。DeepSeek を使用します。',
   'hint': '設定：一般 →「ピーク料金」。',
-  'note': '中国の祝日は考慮していません。',
+  'note': '中国の祝日を考慮しています（holiday-cn カレンダー）。',
   'left.hoursMinutes': '{h} 時間 {m} 分',
   'left.minutes': '{m} 分',
   'left.lessMinute': '1分未満',
@@ -147,4 +147,6 @@ export const ja = {
 'cost.session': 'このセッション ≈ {amount}',
 'provider.clone': '複製',
 'provider.cloned': '{name} を複製しました',
+'holidays.line': '中国の祝日：{n} 日分、{at} に確認。',
+'holidays.builtin': '中国の祝日：内蔵カレンダー（{n} 日分）。',
 }

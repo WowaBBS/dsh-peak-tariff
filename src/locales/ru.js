@@ -36,7 +36,7 @@ export const ru = {
   'source.userInvalid': 'График {provider} разобрать не удалось — используется встроенный.',
   'source.userMissing': 'Этот провайдер удалён — используется DeepSeek.',
   'hint': 'Настройки: Общие → «Пиковые часы и тариф».',
-  'note': 'Праздники КНР здесь не учитываются.',
+  'note': 'Праздники КНР учитываются (календарь holiday-cn).',
   'left.hoursMinutes': '{h} ч {m} мин',
   'left.minutes': '{m} мин',
   'left.lessMinute': 'меньше минуты',
@@ -147,4 +147,6 @@ export const ru = {
 'cost.session': 'За сессию ≈ {amount}',
 'provider.clone': 'Клонировать',
 'provider.cloned': 'Клонирован {name}',
+'holidays.line': 'Праздники КНР: {n} дат, сверено {at}.',
+'holidays.builtin': 'Праздники КНР: встроенный календарь ({n} дат).',
 }

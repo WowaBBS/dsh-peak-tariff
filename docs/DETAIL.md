@@ -24,6 +24,7 @@ two independent things:
 | Peak windows | the "Peak hours are …" sentence of `api-docs.deepseek.com/quick_start/pricing.md` | 6 h |
 | List prices | the price table on the same page, by model column and PEAK / OFF-PEAK row | 6 h |
 | Exchange rates | `open.er-api.com` (all quoted codes, USD = 1) | 6 h |
+| Chinese holidays | holiday-cn off days for the current and next Beijing year (four mirrors, built-in fallback for 2026–2027) | 6 h |
 
 A failed read retries after five minutes and keeps the previous value — the
 built-in DeepSeek windows and table on first run — so the badge state never
@@ -100,10 +101,24 @@ Run `node build.mjs` after editing `src/`. The build strips the leading
 locale dictionary misses or adds a key relative to English, or when a literal
 `t('key')` names a key no dictionary carries.
 
+## Holidays
+
+Chinese public holidays are off-peak for the whole day, so on a holiday weekday
+there is no peak window and no amber phase. The Host reads the community
+holiday-cn calendar (built from State Council announcements) for the current and
+next Beijing year; several mirrors (jsDelivr fastly/gcore, raw GitHub, jsDelivr)
+are tried in order. The result rides the state route as
+`holidays: { dates, source, checkedAt, error }`; it is cached with the same six
+hours, retries after five minutes and falls back to a built-in off-day table for
+2026–2027 when every mirror fails. Make-up workdays that fall on a Saturday or
+Sunday stay off-peak because the weekday rule is unchanged — which matches the
+pricing page wording. The dialog shows how many dates were loaded and when the
+calendar was checked.
+
 ## Limitations
 
-- Chinese public holidays are off-peak for the whole day, but their calendar is
-  not encoded here: on a holiday weekday the badge still reports peak.
+- The built-in holiday fallback covers 2026 and 2027 only; newer years rely on
+  the online calendar.
 - The price parser reads the current table shape (one row per metric and tariff,
   models from the header). If DeepSeek restructures the page the parse fails
   loudly in the dialog while the built-in table keeps working.

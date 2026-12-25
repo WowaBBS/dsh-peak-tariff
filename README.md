@@ -56,8 +56,10 @@ named source, and export/import of the provider list as JSON.
 
 ## Limitations
 
-- Chinese public holidays are off-peak for the whole day, but their calendar is
-  not encoded here.
+- Chinese public holidays are taken into account: the Host reads the community
+  holiday-cn calendar (State Council announcements) through jsDelivr / GitHub
+  mirrors, with a built-in table for the years it knows offline. On a holiday the
+  price is off-peak all day; make-up workdays that fall on a weekend stay off-peak.
 - Prices are list prices, not a bill: no account credits, no mid-session model
   switch accounting.
 - Session cost is priced at the current tariff; a session that spanned both peak

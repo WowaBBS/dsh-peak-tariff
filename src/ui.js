@@ -229,8 +229,9 @@ export function PeakTariffBadge({ t, useProjection }) {
   const resolved = resolveSchedule(effective, state, now)
   const windows = resolved.windows
   const warn = Math.max(0, Number(current.warnMinutes) || 0)
-  const phase = phaseOf(now, windows, warn)
-  const changeAt = nextTransition(now, windows, warn)
+  const holidays = Array.isArray(state.holidays) ? state.holidays : []
+  const phase = phaseOf(now, windows, warn, holidays)
+  const changeAt = nextTransition(now, windows, warn, holidays)
   const left = leftText(Math.max(0, changeAt - now), t)
   const label = t(`state.${phase}`)
   const providerName = resolved.providerName ?? t(`provider.${effective.provider}`)
@@ -241,7 +242,7 @@ export function PeakTariffBadge({ t, useProjection }) {
   } else if (phase === 'soon') {
     line = t('now.soon', { at: clock(changeAt), left })
   } else {
-    const peakAt = nextPeakStart(now, windows)
+    const peakAt = nextPeakStart(now, windows, holidays)
     const peakLeft = leftText(Math.max(0, peakAt - now), t)
     line = warn > 0
       ? t('now.off', { warnAt: clock(changeAt), warnLeft: left, peakAt: clock(peakAt), peakLeft })
@@ -879,7 +880,8 @@ export function DetailDialog({ t, onClose }) {
   const current = useSettings()
   const state = useLive()
   const resolved = resolveSchedule(current, state, Date.now())
-  const phase = phaseOf(Date.now(), resolved.windows, Math.max(0, Number(current.warnMinutes) || 0))
+  const dialogHolidays = Array.isArray(state.holidays) ? state.holidays : []
+  const phase = phaseOf(Date.now(), resolved.windows, Math.max(0, Number(current.warnMinutes) || 0), dialogHolidays)
 
   const refresh = (kind) => { void refreshLive(kind, targetUrl === null ? undefined : targetUrl) }
   const activeUser = typeof current.provider === 'string' && current.provider.startsWith('user:')
@@ -916,7 +918,7 @@ export function DetailDialog({ t, onClose }) {
         h('button', { type: 'button', style: controlStyle, onClick: onClose, 'aria-label': t('action.close') }, '×')),
       h('div', { style: { ...faint, fontSize: '12px' } }, t('settings.preview', {
         state: t(`state.${phase}`),
-        left: leftText(Math.max(0, nextTransition(Date.now(), resolved.windows, Math.max(0, Number(current.warnMinutes) || 0)) - Date.now()), t),
+        left: leftText(Math.max(0, nextTransition(Date.now(), resolved.windows, Math.max(0, Number(current.warnMinutes) || 0), dialogHolidays) - Date.now()), t),
       })),
       h('div', { style: { margin: '10px 0 6px', fontWeight: 500, color: 'var(--dsw-alias-label-primary)' } }, t('provider.section')),
       h(ProviderEditor, { t, current, state }),
@@ -939,6 +941,9 @@ export function DetailDialog({ t, onClose }) {
       h('div', { style: { ...faint, fontSize: '12px' } }, state.rates === null
         ? t('prices.noRates')
         : t('prices.ratesChecked', { source: state.ratesSource ?? '—', at: state.ratesCheckedAt > 0 ? clock(state.ratesCheckedAt) : '—' })),
+      h('div', { style: { ...faint, fontSize: '12px' } }, state.holidaysSource === 'official'
+        ? t('holidays.line', { n: state.holidays.length, at: state.holidaysCheckedAt > 0 ? clock(state.holidaysCheckedAt) : '—' })
+        : t('holidays.builtin', { n: state.holidays.length })),
     ),
   )
 }
@@ -957,8 +962,9 @@ export function SettingsRow({ t }) {
 
   const warn = Math.max(0, Number(current.warnMinutes) || 0)
   const resolved = resolveSchedule(current, state, now)
-  const phase = phaseOf(now, resolved.windows, warn)
-  const changeAt = nextTransition(now, resolved.windows, warn)
+  const rowHolidays = Array.isArray(state.holidays) ? state.holidays : []
+  const phase = phaseOf(now, resolved.windows, warn, rowHolidays)
+  const changeAt = nextTransition(now, resolved.windows, warn, rowHolidays)
   const preview = t('settings.preview', {
     state: t(`state.${phase}`),
     left: leftText(Math.max(0, changeAt - now), t),

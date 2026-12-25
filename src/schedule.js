@@ -16,9 +16,16 @@ export function utcMidnight(at) {
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
 }
 
-export function phaseOf(at, windows, warnMinutes) {
+/**
+ * @param holidays - optional list of UTC dates (YYYY-MM-DD) that are Chinese
+ *   public holidays: the price is off-peak for the whole day, so a weekday in
+ *   that list has no peak window. The list stays empty while the calendar could
+ *   not be read.
+ */
+export function phaseOf(at, windows, warnMinutes, holidays) {
   const { day, minute } = utcParts(at)
   if (day === 0 || day === 6) return 'off'
+  if (Array.isArray(holidays) && holidays.length > 0 && holidays.includes(new Date(at).toISOString().slice(0, 10))) return 'off'
   for (const [start, end] of windows) {
     if (minute >= start && minute < end) return 'peak'
     if (warnMinutes > 0 && minute >= start - warnMinutes && minute < start) return 'soon'
@@ -35,26 +42,28 @@ export function boundariesFrom(at, windows, warnMinutes) {
     offsets.push(start, end)
   }
   const result = []
-  for (let day = 0; day <= 7; day += 1) {
+  // A stretch of Chinese holidays can hide peak windows for more than a week
+  // (National Day plus weekends), so look two weeks ahead.
+  for (let day = 0; day <= 14; day += 1) {
     for (const offset of offsets) result.push(midnight + day * DAY + offset * MINUTE)
   }
   return result.sort((left, right) => left - right)
 }
 
 /** The next instant whose phase differs from the current one. */
-export function nextTransition(at, windows, warnMinutes) {
-  const current = phaseOf(at, windows, warnMinutes)
+export function nextTransition(at, windows, warnMinutes, holidays) {
+  const current = phaseOf(at, windows, warnMinutes, holidays)
   for (const candidate of boundariesFrom(at, windows, warnMinutes)) {
     if (candidate <= at) continue
-    if (phaseOf(candidate, windows, warnMinutes) !== current) return candidate
+    if (phaseOf(candidate, windows, warnMinutes, holidays) !== current) return candidate
   }
   return at + DAY
 }
 
 /** The next instant a peak window opens, regardless of the current phase. */
-export function nextPeakStart(at, windows) {
+export function nextPeakStart(at, windows, holidays) {
   for (const candidate of boundariesFrom(at, windows, 0)) {
-    if (candidate > at && phaseOf(candidate, windows, 0) === 'peak' && phaseOf(candidate - MINUTE, windows, 0) !== 'peak') {
+    if (candidate > at && phaseOf(candidate, windows, 0, holidays) === 'peak' && phaseOf(candidate - MINUTE, windows, 0, holidays) !== 'peak') {
       return candidate
     }
   }

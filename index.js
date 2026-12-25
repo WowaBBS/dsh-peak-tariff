@@ -164,12 +164,117 @@ async function refreshRates(now, force) {
   }
 }
 
+/**
+ * Chinese public holidays: the price is off-peak for the whole day, so a weekday
+ * in this list has no peak window. The calendar comes from the community
+ * holiday-cn data built out of State Council announcements; mirrors are tried in
+ * order and a built-in table (current years) is the offline fallback. Make-up
+ * workdays stay off-peak as weekends, which is what the pricing page says.
+ */
+const HOLIDAY_SOURCES = [
+  'https://fastly.jsdelivr.net/gh/NateScarlet/holiday-cn@master',
+  'https://gcore.jsdelivr.net/gh/NateScarlet/holiday-cn@master',
+  'https://raw.githubusercontent.com/NateScarlet/holiday-cn/master',
+  'https://cdn.jsdelivr.net/gh/NateScarlet/holiday-cn@master',
+]
+
+/** Off-day dates (isOffDay: true) for the years known offline. */
+const BUILTIN_HOLIDAYS = {
+  2026: [
+    '2026-01-01', '2026-01-02', '2026-01-03',
+    '2026-02-15', '2026-02-16', '2026-02-17', '2026-02-18', '2026-02-19',
+    '2026-02-20', '2026-02-21', '2026-02-22', '2026-02-23',
+    '2026-04-04', '2026-04-05', '2026-04-06',
+    '2026-05-01', '2026-05-02', '2026-05-03', '2026-05-04', '2026-05-05',
+    '2026-06-19', '2026-06-20', '2026-06-21',
+    '2026-09-25', '2026-09-26', '2026-09-27',
+    '2026-10-01', '2026-10-02', '2026-10-03', '2026-10-04', '2026-10-05',
+    '2026-10-06', '2026-10-07',
+  ],
+  2027: [
+    '2027-01-01', '2027-01-02', '2027-01-03',
+    '2027-02-05', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09',
+    '2027-02-10', '2027-02-11', '2027-02-12', '2027-02-13',
+    '2027-04-03', '2027-04-04', '2027-04-05',
+    '2027-05-01', '2027-05-02', '2027-05-03', '2027-05-04', '2027-05-05',
+    '2027-06-09', '2027-09-15',
+    '2027-10-01', '2027-10-02', '2027-10-03', '2027-10-04', '2027-10-05',
+    '2027-10-06', '2027-10-07',
+  ],
+}
+
+let holidayCache = { at: 0, dates: [], source: 'builtin', error: null }
+
+/** The Chinese calendar year of an instant (Beijing time, UTC+8). */
+function beijingYear(now) {
+  return new Date(now + 8 * 3600 * 1000).getUTCFullYear()
+}
+
+function builtinHolidays(year) {
+  return [...(BUILTIN_HOLIDAYS[year] ?? [])]
+}
+
+/** Read one holiday-cn year document: the days marked as off days. */
+export function parseHolidayDays(body) {
+  if (body === null || typeof body !== 'object' || !Array.isArray(body.days)) return undefined
+  const dates = []
+  for (const day of body.days) {
+    if (day !== null && typeof day === 'object' && day.isOffDay === true
+      && typeof day.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day.date)) dates.push(day.date)
+  }
+  return dates.length > 0 ? [...new Set(dates)].sort() : undefined
+}
+
+async function fetchHolidayYear(year) {
+  for (const base of HOLIDAY_SOURCES) {
+    try {
+      const text = await readText(`${base}/${year}.json`)
+      const dates = parseHolidayDays(JSON.parse(text))
+      if (dates !== undefined) return dates
+    } catch { /* this mirror failed; try the next one */ }
+  }
+  return undefined
+}
+
+async function refreshHolidays(now, force) {
+  const age = now - holidayCache.at
+  if (!force) {
+    if (age < RETRY_AFTER) return
+    if (holidayCache.source === 'official' && age < TTL) return
+  }
+  const first = beijingYear(now)
+  const years = [first, first + 1]
+  const dates = []
+  let missing = 0
+  for (const year of years) {
+    const fetched = await fetchHolidayYear(year)
+    if (fetched === undefined) {
+      missing += 1
+      dates.push(...builtinHolidays(year))
+    } else {
+      dates.push(...fetched)
+    }
+  }
+  holidayCache = {
+    at: now,
+    dates: [...new Set(dates)].sort(),
+    source: missing === 0 ? 'official' : 'builtin',
+    error: missing === 0 ? null : `holiday calendar unavailable for ${missing} year(s)`,
+  }
+}
+
 function stateBody(now) {
   return {
     windows: windowCache.windows,
     windowsSource: windowCache.source,
     windowsCheckedAt: windowCache.at,
     windowsError: windowCache.error,
+    holidays: {
+      dates: holidayCache.dates,
+      source: holidayCache.source,
+      checkedAt: holidayCache.at,
+      error: holidayCache.error,
+    },
     prices: {
       models: priceCache.models,
       source: priceCache.source,
@@ -219,6 +324,7 @@ export function apply(ctx) {
         await Promise.all([
           refreshSchedule(now, pageForced),
           refreshRates(now, ratesForced),
+          refreshHolidays(now, pageForced),
         ])
         return new Response(JSON.stringify({ ...stateBody(now), remote }), {
           headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },

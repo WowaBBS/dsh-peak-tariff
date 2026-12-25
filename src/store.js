@@ -152,6 +152,10 @@ const initialLive = {
   ratesCheckedAt: 0,
   ratesError: null,
   remote: null,
+  /** Chinese public holidays (UTC dates) from the Host calendar. */
+  holidays: [],
+  holidaysSource: null,
+  holidaysCheckedAt: 0,
   refreshing: null,
 }
 
@@ -199,6 +203,9 @@ export async function refreshLive(refresh, target) {
       ratesCheckedAt: Number(body.ratesCheckedAt) || 0,
       ratesError: body.ratesError ?? null,
       remote: body.remote ?? null,
+      holidays: Array.isArray(body.holidays?.dates) ? body.holidays.dates : live.holidays,
+      holidaysSource: body.holidays?.source ?? live.holidaysSource,
+      holidaysCheckedAt: Number(body.holidays?.checkedAt) || live.holidaysCheckedAt,
       refreshing: null,
     })
   } catch (error) {
