@@ -5,9 +5,14 @@ the context meter.
 
 | State | Signal | Meaning |
 |---|---|---|
-| Peak | red dot, label **Peak** | Inside a peak window: full price |
-| Peak soon | amber dot, label **Peak soon** | Within the configured lead time before a peak window |
-| Off-peak | green dot, label **Off-peak** | Half price |
+| Peak | red dot | Inside a peak window: full price |
+| Peak soon | amber dot | Within the configured lead time before a peak window |
+| Off-peak | green dot | Half price |
+
+The dot is the state signal; the badge text itself shows the countdown to the
+next change and, to its right, the chat cost — `0:45 · $1.71`. With the countdown
+turned off only the amount stays. The state word is still in the button's
+accessible name and in the card heading.
 
 Hovering opens a card; clicking pins it; Escape or leaving both closes it. The
 card names the provider, lists the peak hours in UTC and in local time, shows the

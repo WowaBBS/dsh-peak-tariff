@@ -5,7 +5,9 @@ shows the peak / off-peak pricing state of the provider serving your session in
 the composer status row.
 
 - **Red** during a peak window, **amber** for a configurable lead time before it,
-  **green** otherwise.
+  **green** otherwise. The dot carries the state, so the badge text itself is just
+  the countdown and the chat cost: `0:45 · $1.71` (switch the countdown off and
+  only the amount stays).
 - Hover or click the badge for the peak hours in UTC and local time, the countdown
   to the next change, the price per million tokens in your currency, the session
   cost, and where the schedule and the price came from. A small **Settings**

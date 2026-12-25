@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'peakTariff'
     /** Shown in the dialog header so a stale window is obvious; the build checks it. */
-    const VERSION = '1.10.0'
+    const VERSION = '1.10.1'
     const SETTINGS_KEY = 'dsh-peak-tariff/settings'
     const LEGACY_SETTINGS_KEY = 'dsh-offpeak-badge/settings'
     const STATE_URL = '/peak-tariff/state'
@@ -1528,6 +1528,8 @@ window.__ModuleLoader__.load({
       // Session cost: the durable token totals priced at the current tariff.
       const totals = projectionOf === undefined ? undefined : projectionOf('tokenUsage')
       let costLine = null
+      /** Short amount shown right after the countdown in the badge itself. */
+      let badgeAmount = null
       if (totals !== undefined && totals !== null && resolved.prices !== null && resolved.prices !== undefined) {
         const models = Array.isArray(resolved.prices.models) ? resolved.prices.models : []
         const priced = models.find((model) => model.id === selectedModel) ?? models[0]
@@ -1541,7 +1543,8 @@ window.__ModuleLoader__.load({
             const usd = (input * set.input + cacheRead * set.cacheRead + cacheWrite * set.input + output * set.output) / 1e6
             const rate = current.currency === 'USD' ? 1 : state.rates?.[current.currency]
             const displayCurrency = rate === undefined ? 'USD' : current.currency
-            costLine = t('cost.session', { amount: money(usd * (rate ?? 1), displayCurrency) })
+            badgeAmount = money(usd * (rate ?? 1), displayCurrency)
+            costLine = t('cost.session', { amount: badgeAmount })
           }
         }
       }
@@ -1557,6 +1560,7 @@ window.__ModuleLoader__.load({
           peak: fmt(sessionCost.peakUsd ?? 0),
           off: fmt(sessionCost.offUsd ?? 0),
         })
+        badgeAmount = fmt(sessionCost.usd)
         if (sessionCost.last !== null && sessionCost.last !== undefined && typeof sessionCost.last.usd === 'number') {
           exactLast = t('cost.last', { amount: fmt(sessionCost.last.usd) })
         }
@@ -1583,9 +1587,12 @@ window.__ModuleLoader__.load({
         setPinned(false)
         setOpen(false)
       }
+      // The dot already carries the state colour, so the trigger shows only the
+      // countdown and the chat cost: "0:45 · $1.71".
+      const compact = compactLeft(Math.max(0, changeAt - now), t)
       const text = current.labelCountdown
-        ? t('label.countdown', { state: label, left: compactLeft(changeAt - now, t) })
-        : label
+        ? (badgeAmount === null ? compact : `${compact} · ${badgeAmount}`)
+        : (badgeAmount === null ? compact : badgeAmount)
 
       return h(
         React.Fragment,
