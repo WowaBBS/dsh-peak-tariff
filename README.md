@@ -25,7 +25,7 @@ the composer status row.
 
 ## Install
 
-Requires DeepSeek Harness `>=0.2.2-rc.5 <0.5.0` (tested on 0.3.0-rc.4 and 0.4.0-rc.1).
+Requires DeepSeek Harness `>=0.2.2-rc.5` — with no upper bound, so a DSH update no longer disables the plugin (tested on 0.3.0-rc.4 and 0.4.0-rc.1). A failed registration or render is contained: the badge hides instead of breaking the composer, and a route reports an error instead of failing the request.
 
 ```sh
 dsh plugin add dsh-peak-tariff

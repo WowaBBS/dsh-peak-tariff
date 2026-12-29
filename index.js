@@ -520,63 +520,79 @@ function sessionCost(sessionId, now) {
   }
 }
 
+/** Run a registration without letting its failure break the rest of the plugin. */
+function guard(label, action) {
+  try {
+    return action()
+  } catch (error) {
+    console.warn('[dsh-peak-tariff] ' + label + ': ' + (error instanceof Error ? error.message : String(error)))
+    return undefined
+  }
+}
+
 export function apply(ctx) {
-  ctx.inject(['pluginManager'], (scoped) => {
-    pluginManager = scoped.pluginManager
-    scoped.effect(() => () => {
-      if (pluginManager === scoped.pluginManager) pluginManager = undefined
-    }, 'peak-tariff: plugin manager')
+  guard('plugin manager', () => {
+    ctx.inject(['pluginManager'], (scoped) => {
+      pluginManager = scoped.pluginManager
+      scoped.effect(() => () => {
+        if (pluginManager === scoped.pluginManager) pluginManager = undefined
+      }, 'peak-tariff: plugin manager')
+    })
   })
-  ctx.inject(['webServer'], (scoped) => {
-    scoped.effect(() => {
-      const offState = scoped.webServer.register({
-        kind: 'exact',
-        path: '/peak-tariff/state',
-        resource: async (request) => {
-          const now = Date.now()
-          const params = new URL(request.url).searchParams
-          const refresh = params.get('refresh')
-          // The page carries both the windows and the price table.
-          const pageForced = refresh === 'all' || refresh === 'schedule' || refresh === 'prices'
-          const ratesForced = refresh === 'all' || refresh === 'rates'
-          const target = params.get('url')
-          const remote = target === null ? undefined : await readRemote(target, now)
-          await Promise.all([
-            refreshSchedule(now, pageForced),
-            refreshRates(now, ratesForced),
-            refreshHolidays(now, pageForced),
-          ])
-          return new Response(JSON.stringify({ ...stateBody(now), remote }), {
-            headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-          })
-        },
-      })
-      const offUpdate = scoped.webServer.register({
-        kind: 'exact',
-        path: '/peak-tariff/update',
-        resource: async (request) => {
-          const applyUpdate = new URL(request.url).searchParams.get('apply') === '1'
-          const info = await updateInfo()
-          if (!applyUpdate || info.error !== null || !info.updateAvailable) return jsonResponse(info)
-          if (info.mode === null || pluginManager === undefined) return jsonResponse({ ...info, application: 'not-updatable' })
-          try {
-            const result = await pluginManager.updateBundle('dsh-peak-tariff', info.latest)
-            return jsonResponse({ ...info, application: result?.result?.application ?? 'unknown' })
-          } catch (error) {
-            return jsonResponse({ ...info, application: 'failed', error: error instanceof Error ? error.message : String(error) })
-          }
-        },
-      })
-      const offCost = scoped.webServer.register({
-        kind: 'exact',
-        path: '/peak-tariff/session-cost',
-        resource: async (request) => {
-          const session = new URL(request.url).searchParams.get('session')
-          if (session === null || session === '') return jsonResponse({ ok: false, error: 'session required' })
-          return jsonResponse(sessionCost(session, Date.now()))
-        },
-      })
-      return () => { offState(); offUpdate(); offCost() }
-    }, 'peak-tariff: routes')
+  guard('web server', () => {
+    ctx.inject(['webServer'], (scoped) => {
+      scoped.effect(() => {
+        const offState = guard('state route', () => scoped.webServer.register({
+          kind: 'exact',
+          path: '/peak-tariff/state',
+          resource: async (request) => {
+            const now = Date.now()
+            const params = new URL(request.url).searchParams
+            const refresh = params.get('refresh')
+            // The page carries both the windows and the price table.
+            const pageForced = refresh === 'all' || refresh === 'schedule' || refresh === 'prices'
+            const ratesForced = refresh === 'all' || refresh === 'rates'
+            const target = params.get('url')
+            const remote = target === null ? undefined : await readRemote(target, now)
+            await Promise.all([
+              refreshSchedule(now, pageForced),
+              refreshRates(now, ratesForced),
+              refreshHolidays(now, pageForced),
+            ])
+            return new Response(JSON.stringify({ ...stateBody(now), remote }), {
+              headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+            })
+          },
+        }))
+        const offUpdate = guard('update route', () => scoped.webServer.register({
+          kind: 'exact',
+          path: '/peak-tariff/update',
+          resource: async (request) => {
+            const applyUpdate = new URL(request.url).searchParams.get('apply') === '1'
+            const info = await updateInfo()
+            if (!applyUpdate || info.error !== null || !info.updateAvailable) return jsonResponse(info)
+            if (info.mode === null || pluginManager === undefined) return jsonResponse({ ...info, application: 'not-updatable' })
+            try {
+              const result = await pluginManager.updateBundle('dsh-peak-tariff', info.latest)
+              return jsonResponse({ ...info, application: result?.result?.application ?? 'unknown' })
+            } catch (error) {
+              return jsonResponse({ ...info, application: 'failed', error: error instanceof Error ? error.message : String(error) })
+            }
+          },
+        }))
+        const offCost = guard('session-cost route', () => scoped.webServer.register({
+          kind: 'exact',
+          path: '/peak-tariff/session-cost',
+          resource: async (request) => {
+            const session = new URL(request.url).searchParams.get('session')
+            if (session === null || session === '') return jsonResponse({ ok: false, error: 'session required' })
+            return jsonResponse(sessionCost(session, Date.now()))
+          },
+        }))
+        return () => {
+          for (const off of [offState, offUpdate, offCost]) if (typeof off === 'function') off()
+        }
+      }, 'peak-tariff: routes')
+    })
   })
 }

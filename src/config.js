@@ -2,7 +2,7 @@
 
 export const NS = 'peakTariff'
 /** Shown in the dialog header so a stale window is obvious; the build checks it. */
-export const VERSION = '1.10.3'
+export const VERSION = '1.10.4'
 export const SETTINGS_KEY = 'dsh-peak-tariff/settings'
 export const LEGACY_SETTINGS_KEY = 'dsh-offpeak-badge/settings'
 export const STATE_URL = '/peak-tariff/state'

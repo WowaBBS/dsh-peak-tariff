@@ -1156,3 +1156,24 @@ export function SettingsRow({ t }) {
     pickerOpen ? h(CurrencyPicker, { t, onClose: () => setPickerOpen(false) }) : null,
   )
 }
+
+/** Hides a broken contribution instead of breaking the composer around it. */
+class PeakTariffBoundary extends React.Component {
+  constructor(props) {
+    super(props)
+    this.state = { failed: false }
+  }
+  static getDerivedStateFromError() { return { failed: true } }
+  componentDidCatch(error) { console.warn('[dsh-peak-tariff] contribution failed:', error) }
+  render() { return this.state.failed ? null : this.props.children }
+}
+
+/** Slot entry for the composer badge: render errors leave the composer intact. */
+export function PeakTariffBadgeSlot(props) {
+  return h(PeakTariffBoundary, null, h(PeakTariffBadge, props))
+}
+
+/** Slot entry for the settings row: render errors leave the settings page intact. */
+export function PeakTariffSettingsSlot(props) {
+  return h(PeakTariffBoundary, null, h(SettingsRow, props))
+}

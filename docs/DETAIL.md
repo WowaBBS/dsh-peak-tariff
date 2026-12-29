@@ -122,6 +122,14 @@ Run `node build.mjs` after editing `src/`. The build strips the leading
 locale dictionary misses or adds a key relative to English, or when a literal
 `t('key')` names a key no dictionary carries.
 
+## Resilience
+
+`engines.dsh` is `>=0.2.2-rc.5` with no upper bound: a DSH update does not
+disable the plugin automatically. Every registration (locale, poll, routes, slots) is
+guarded so one failure is logged and the rest keeps working, the Host routes return
+their own error JSON, and both slot contributions are wrapped in a React error
+boundary that simply hides the badge or settings row when rendering throws.
+
 ## Chat cost
 
 The badge card shows the exact cost of the current chat when the Host can read
