@@ -1,6 +1,6 @@
 {
     "name":  "dsh-peak-tariff",
-    "version":  "1.10.4",
+    "version":  "1.10.5",
     "type":  "module",
     "description":  "Shows a provider\u0027s peak/off-peak pricing state below the composer with a countdown, live prices and peak windows from the DeepSeek pricing page, user-defined providers, any quoted currency, and a detailed settings dialog.",
     "license":  "MIT",
@@ -15,7 +15,7 @@
                      "pricing"
                  ],
     "engines":  {
-                    "dsh":  "\u003e=0.2.2-rc.5"
+                    "node":  "\u003e=20"
                 },
     "scripts":  {
                     "build":  "node build.mjs"

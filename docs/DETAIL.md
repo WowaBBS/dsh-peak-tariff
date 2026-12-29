@@ -124,11 +124,17 @@ locale dictionary misses or adds a key relative to English, or when a literal
 
 ## Resilience
 
-`engines.dsh` is `>=0.2.2-rc.5` with no upper bound: a DSH update does not
-disable the plugin automatically. Every registration (locale, poll, routes, slots) is
-guarded so one failure is logged and the rest keeps working, the Host routes return
-their own error JSON, and both slot contributions are wrapped in a React error
-boundary that simply hides the badge or settings row when rendering throws.
+The manifest declares no `engines.dsh` (like balance-dsh) — only
+`engines.node` — so DSH never refuses the bundle after an update. Instead the
+client compares the running version (the Host reads it from
+`DSH_INSTALL_DIR/package.json` and adds `dshVersion` to the state) with
+`TESTED_DSH` in src/config.js. On a version not in that list the badge dot
+blinks; opening the card then asks `GET /peak-tariff/update` and offers
+**Update to {latest}** (through the plugin manager) or says that no newer plugin
+version is published yet. Every registration (locale, poll, routes, slots) is
+guarded so one failure is logged and the rest keeps working, the Host routes
+return their own error JSON, and both slot contributions are wrapped in a React
+error boundary that simply hides the badge or settings row when rendering throws.
 
 ## Chat cost
 

@@ -165,4 +165,6 @@ export const ja = {
 'update.error': '確認に失敗しました：{error}',
 'cost.exact': 'チャット費用：{amount} · ピーク {peak} · オフピーク {off}',
 'cost.last': '最新のリクエスト：{amount}',
+'compat.untested': 'DSH {version} では未検証です — プラグインを更新してください。',
+'compat.noUpdate': '新しいプラグインバージョンはまだ公開されていません。',
 }

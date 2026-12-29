@@ -17,7 +17,13 @@ window.__ModuleLoader__.load({
 
     const NS = 'peakTariff'
     /** Shown in the dialog header so a stale window is obvious; the build checks it. */
-    const VERSION = '1.10.4'
+    const VERSION = '1.10.5'
+    /**
+     * DSH versions this plugin release was actually checked against. On any other
+     * version the plugin still loads (no engines.dsh gate), but the badge dot
+     * blinks and the card offers an update.
+     */
+    const TESTED_DSH = ['0.3.0-rc.3', '0.3.0-rc.4', '0.4.0-rc.1']
     const SETTINGS_KEY = 'dsh-peak-tariff/settings'
     const LEGACY_SETTINGS_KEY = 'dsh-offpeak-badge/settings'
     const STATE_URL = '/peak-tariff/state'
@@ -216,6 +222,8 @@ window.__ModuleLoader__.load({
     'update.error': 'Could not check: {error}',
     'cost.exact': 'Chat cost: {amount} · peak {peak} · off-peak {off}',
     'cost.last': 'Last request: {amount}',
+    'compat.untested': 'Not tested with DSH {version} — update the plugin.',
+    'compat.noUpdate': 'No newer plugin version is published yet.',
     }
 
     /** Chinese copy. */
@@ -385,6 +393,8 @@ window.__ModuleLoader__.load({
     'update.error': '检查失败：{error}',
     'cost.exact': '聊天费用：{amount} · 高峰 {peak} · 空闲 {off}',
     'cost.last': '上次请求：{amount}',
+    'compat.untested': '未在 DSH {version} 上测试——请更新插件。',
+    'compat.noUpdate': '尚未发布更新的插件版本。',
     }
 
     /** Russian copy. */
@@ -554,6 +564,8 @@ window.__ModuleLoader__.load({
     'update.error': 'Не удалось проверить: {error}',
     'cost.exact': 'Стоимость чата: {amount} · пик {peak} · непик {off}',
     'cost.last': 'Последний запрос: {amount}',
+    'compat.untested': 'Плагин не проверялся на DSH {version} — обновите плагин.',
+    'compat.noUpdate': 'Более новой версии плагина пока нет.',
     }
 
     /** Japanese copy. */
@@ -723,6 +735,8 @@ window.__ModuleLoader__.load({
     'update.error': '確認に失敗しました：{error}',
     'cost.exact': 'チャット費用：{amount} · ピーク {peak} · オフピーク {off}',
     'cost.last': '最新のリクエスト：{amount}',
+    'compat.untested': 'DSH {version} では未検証です — プラグインを更新してください。',
+    'compat.noUpdate': '新しいプラグインバージョンはまだ公開されていません。',
     }
 
     /** Pure schedule arithmetic: phases, transitions, window parsing, and which windows apply. */
@@ -1186,6 +1200,8 @@ window.__ModuleLoader__.load({
       holidays: [],
       holidaysSource: null,
       holidaysCheckedAt: 0,
+      /** DSH version reported by the Host (`DSH_INSTALL_DIR/package.json`), or null. */
+      dshVersion: null,
       refreshing: null,
     }
 
@@ -1236,6 +1252,7 @@ window.__ModuleLoader__.load({
           holidays: Array.isArray(body.holidays?.dates) ? body.holidays.dates : live.holidays,
           holidaysSource: body.holidays?.source ?? live.holidaysSource,
           holidaysCheckedAt: Number(body.holidays?.checkedAt) || live.holidaysCheckedAt,
+          dshVersion: typeof body.dshVersion === 'string' ? body.dshVersion : live.dshVersion,
           refreshing: null,
         })
       } catch (error) {
@@ -1458,11 +1475,46 @@ window.__ModuleLoader__.load({
       const state = useLive()
       const [sessionCost, setSessionCost] = React.useState(null)
       const sessionId = typeof useSession === 'function' ? useSession((snapshot) => snapshot?.sessionId) : undefined
+      const dshVersion = typeof state.dshVersion === 'string' && state.dshVersion !== '' ? state.dshVersion : null
+      const untested = dshVersion !== null && !TESTED_DSH.includes(dshVersion)
+      const [blinkOn, setBlinkOn] = React.useState(true)
+      const [compatUpdate, setCompatUpdate] = React.useState(null)
+      const [compatBusy, setCompatBusy] = React.useState(false)
 
       React.useEffect(() => {
         const timer = setInterval(() => { setNow(Date.now()) }, TICK_INTERVAL)
         return () => { clearInterval(timer) }
       }, [])
+
+      // On a DSH version this release was not checked against, the dot blinks.
+      React.useEffect(() => {
+        if (!untested) { setBlinkOn(true); return }
+        const timer = setInterval(() => { setBlinkOn(value => !value) }, 700)
+        return () => { clearInterval(timer) }
+      }, [untested])
+
+      // Then the card asks the Host for the latest plugin version and offers an
+      // update right there.
+      React.useEffect(() => {
+        if (!untested || !open || compatUpdate !== null) return
+        let cancelled = false
+        setCompatBusy(true)
+        fetch('/peak-tariff/update', { headers: { accept: 'application/json' } })
+          .then((response) => response.json())
+          .then((body) => { if (!cancelled) setCompatUpdate(body) })
+          .catch((error) => { if (!cancelled) setCompatUpdate({ error: String(error) }) })
+          .finally(() => { if (!cancelled) setCompatBusy(false) })
+        return () => { cancelled = true }
+      }, [untested, open, compatUpdate])
+
+      const applyCompatUpdate = () => {
+        setCompatBusy(true)
+        fetch('/peak-tariff/update?apply=1', { headers: { accept: 'application/json' } })
+          .then((response) => response.json())
+          .then((body) => { setCompatUpdate(body) })
+          .catch(() => { setCompatUpdate({ application: 'reloaded' }) })
+          .finally(() => { setCompatBusy(false) })
+      }
 
       // Exact chat cost from the session log, fetched as soon as the session is
       // known and refreshed every 30 s and on every card open. Until it arrives (or
@@ -1621,7 +1673,7 @@ window.__ModuleLoader__.load({
               if (event.key === 'Escape') close()
             },
           },
-          h('span', { style: dotStyle(phase, open), 'aria-hidden': 'true' }),
+          h('span', { style: { ...dotStyle(phase, open), opacity: untested && !blinkOn ? 0.2 : 1 }, 'aria-hidden': 'true' }),
           h('span', null, text),
         ),
         open
@@ -1635,6 +1687,35 @@ window.__ModuleLoader__.load({
               onMouseLeave: scheduleClose,
             },
             h('div', { style: headingStyle }, `${providerName} · ${t(`style.${phase}`)}`),
+            untested
+              ? h('div', {
+                style: {
+                  margin: '4px 0 8px', padding: '6px 8px', borderRadius: 'var(--dsw-radius-sm)',
+                  border: '1px solid color-mix(in srgb, currentColor 25%, transparent)',
+                  background: 'color-mix(in srgb, currentColor 8%, transparent)',
+                  color: 'var(--dsw-alias-label-primary)',
+                },
+              },
+              h('div', null, t('compat.untested', { version: dshVersion })),
+              compatUpdate === null
+                ? h('div', { style: faint }, t('update.checking'))
+                : (compatUpdate.error !== undefined && compatUpdate.error !== null
+                  ? h('div', { style: faint }, t('update.error', { error: String(compatUpdate.error) }))
+                  : compatUpdate.updateAvailable === true
+                    ? (compatUpdate.mode === null
+                      ? h('div', { style: faint }, t('update.manual'))
+                      : (compatUpdate.application !== undefined && compatUpdate.application !== null
+                        ? h('div', { style: faint }, compatUpdate.application === 'applied' || compatUpdate.application === 'reloaded'
+                          ? t('update.done')
+                          : compatUpdate.application === 'restart-required'
+                            ? t('update.restart')
+                            : t('update.failed', { reason: compatUpdate.error ?? compatUpdate.application }))
+                        : h('button', {
+                          type: 'button', style: { ...controlStyle, cursor: 'pointer', marginTop: '4px' }, disabled: compatBusy,
+                          onClick: applyCompatUpdate,
+                        }, compatBusy ? t('update.updating') : t('update.action', { version: compatUpdate.latest }))))
+                    : h('div', { style: faint }, t('compat.noUpdate'))))
+              : null,
             h('div', null, t('windows.utc', { windows: windowsText(utc) })),
             h('div', { style: faint }, t('windows.local', { windows: windowsText(local) })),
             h('div', { style: { marginTop: '4px', color: 'var(--dsw-alias-label-primary)' } }, line),

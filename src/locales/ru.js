@@ -165,4 +165,6 @@ export const ru = {
 'update.error': 'Не удалось проверить: {error}',
 'cost.exact': 'Стоимость чата: {amount} · пик {peak} · непик {off}',
 'cost.last': 'Последний запрос: {amount}',
+'compat.untested': 'Плагин не проверялся на DSH {version} — обновите плагин.',
+'compat.noUpdate': 'Более новой версии плагина пока нет.',
 }

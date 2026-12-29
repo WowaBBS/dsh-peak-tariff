@@ -156,6 +156,8 @@ const initialLive = {
   holidays: [],
   holidaysSource: null,
   holidaysCheckedAt: 0,
+  /** DSH version reported by the Host (`DSH_INSTALL_DIR/package.json`), or null. */
+  dshVersion: null,
   refreshing: null,
 }
 
@@ -206,6 +208,7 @@ export async function refreshLive(refresh, target) {
       holidays: Array.isArray(body.holidays?.dates) ? body.holidays.dates : live.holidays,
       holidaysSource: body.holidays?.source ?? live.holidaysSource,
       holidaysCheckedAt: Number(body.holidays?.checkedAt) || live.holidaysCheckedAt,
+      dshVersion: typeof body.dshVersion === 'string' ? body.dshVersion : live.dshVersion,
       refreshing: null,
     })
   } catch (error) {

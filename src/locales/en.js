@@ -165,4 +165,6 @@ export const en = {
 'update.error': 'Could not check: {error}',
 'cost.exact': 'Chat cost: {amount} · peak {peak} · off-peak {off}',
 'cost.last': 'Last request: {amount}',
+'compat.untested': 'Not tested with DSH {version} — update the plugin.',
+'compat.noUpdate': 'No newer plugin version is published yet.',
 }

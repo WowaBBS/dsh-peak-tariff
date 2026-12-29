@@ -165,4 +165,6 @@ export const zh = {
 'update.error': '检查失败：{error}',
 'cost.exact': '聊天费用：{amount} · 高峰 {peak} · 空闲 {off}',
 'cost.last': '上次请求：{amount}',
+'compat.untested': '未在 DSH {version} 上测试——请更新插件。',
+'compat.noUpdate': '尚未发布更新的插件版本。',
 }

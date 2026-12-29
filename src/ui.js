@@ -201,11 +201,46 @@ export function PeakTariffBadge({ t, useProjection, useSession }) {
   const state = useLive()
   const [sessionCost, setSessionCost] = React.useState(null)
   const sessionId = typeof useSession === 'function' ? useSession((snapshot) => snapshot?.sessionId) : undefined
+  const dshVersion = typeof state.dshVersion === 'string' && state.dshVersion !== '' ? state.dshVersion : null
+  const untested = dshVersion !== null && !TESTED_DSH.includes(dshVersion)
+  const [blinkOn, setBlinkOn] = React.useState(true)
+  const [compatUpdate, setCompatUpdate] = React.useState(null)
+  const [compatBusy, setCompatBusy] = React.useState(false)
 
   React.useEffect(() => {
     const timer = setInterval(() => { setNow(Date.now()) }, TICK_INTERVAL)
     return () => { clearInterval(timer) }
   }, [])
+
+  // On a DSH version this release was not checked against, the dot blinks.
+  React.useEffect(() => {
+    if (!untested) { setBlinkOn(true); return }
+    const timer = setInterval(() => { setBlinkOn(value => !value) }, 700)
+    return () => { clearInterval(timer) }
+  }, [untested])
+
+  // Then the card asks the Host for the latest plugin version and offers an
+  // update right there.
+  React.useEffect(() => {
+    if (!untested || !open || compatUpdate !== null) return
+    let cancelled = false
+    setCompatBusy(true)
+    fetch('/peak-tariff/update', { headers: { accept: 'application/json' } })
+      .then((response) => response.json())
+      .then((body) => { if (!cancelled) setCompatUpdate(body) })
+      .catch((error) => { if (!cancelled) setCompatUpdate({ error: String(error) }) })
+      .finally(() => { if (!cancelled) setCompatBusy(false) })
+    return () => { cancelled = true }
+  }, [untested, open, compatUpdate])
+
+  const applyCompatUpdate = () => {
+    setCompatBusy(true)
+    fetch('/peak-tariff/update?apply=1', { headers: { accept: 'application/json' } })
+      .then((response) => response.json())
+      .then((body) => { setCompatUpdate(body) })
+      .catch(() => { setCompatUpdate({ application: 'reloaded' }) })
+      .finally(() => { setCompatBusy(false) })
+  }
 
   // Exact chat cost from the session log, fetched as soon as the session is
   // known and refreshed every 30 s and on every card open. Until it arrives (or
@@ -364,7 +399,7 @@ export function PeakTariffBadge({ t, useProjection, useSession }) {
           if (event.key === 'Escape') close()
         },
       },
-      h('span', { style: dotStyle(phase, open), 'aria-hidden': 'true' }),
+      h('span', { style: { ...dotStyle(phase, open), opacity: untested && !blinkOn ? 0.2 : 1 }, 'aria-hidden': 'true' }),
       h('span', null, text),
     ),
     open
@@ -378,6 +413,35 @@ export function PeakTariffBadge({ t, useProjection, useSession }) {
           onMouseLeave: scheduleClose,
         },
         h('div', { style: headingStyle }, `${providerName} · ${t(`style.${phase}`)}`),
+        untested
+          ? h('div', {
+            style: {
+              margin: '4px 0 8px', padding: '6px 8px', borderRadius: 'var(--dsw-radius-sm)',
+              border: '1px solid color-mix(in srgb, currentColor 25%, transparent)',
+              background: 'color-mix(in srgb, currentColor 8%, transparent)',
+              color: 'var(--dsw-alias-label-primary)',
+            },
+          },
+          h('div', null, t('compat.untested', { version: dshVersion })),
+          compatUpdate === null
+            ? h('div', { style: faint }, t('update.checking'))
+            : (compatUpdate.error !== undefined && compatUpdate.error !== null
+              ? h('div', { style: faint }, t('update.error', { error: String(compatUpdate.error) }))
+              : compatUpdate.updateAvailable === true
+                ? (compatUpdate.mode === null
+                  ? h('div', { style: faint }, t('update.manual'))
+                  : (compatUpdate.application !== undefined && compatUpdate.application !== null
+                    ? h('div', { style: faint }, compatUpdate.application === 'applied' || compatUpdate.application === 'reloaded'
+                      ? t('update.done')
+                      : compatUpdate.application === 'restart-required'
+                        ? t('update.restart')
+                        : t('update.failed', { reason: compatUpdate.error ?? compatUpdate.application }))
+                    : h('button', {
+                      type: 'button', style: { ...controlStyle, cursor: 'pointer', marginTop: '4px' }, disabled: compatBusy,
+                      onClick: applyCompatUpdate,
+                    }, compatBusy ? t('update.updating') : t('update.action', { version: compatUpdate.latest }))))
+                : h('div', { style: faint }, t('compat.noUpdate'))))
+          : null,
         h('div', null, t('windows.utc', { windows: windowsText(utc) })),
         h('div', { style: faint }, t('windows.local', { windows: windowsText(local) })),
         h('div', { style: { marginTop: '4px', color: 'var(--dsw-alias-label-primary)' } }, line),

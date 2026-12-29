@@ -272,8 +272,43 @@ async function refreshHolidays(now, force) {
   }
 }
 
+let dshVersionCache = { at: 0, version: null }
+
+/**
+ * The running DSH version, read from the manifest of the installation the Host
+ * runs from (`DSH_INSTALL_DIR`). Null when that path is unknown or unreadable —
+ * the client then never claims the version is untested.
+ */
+export function runningDshVersion(now = Date.now()) {
+  if (dshVersionCache.version !== null && now - dshVersionCache.at < 60000) return dshVersionCache.version
+  const candidates = []
+  if (typeof process.env.DSH_INSTALL_DIR === 'string' && process.env.DSH_INSTALL_DIR !== '') {
+    candidates.push(join(process.env.DSH_INSTALL_DIR, 'package.json'))
+  }
+  // The Desktop Host has no DSH_INSTALL_DIR: its argv carries the installation
+  // directory (`...\app.asar\dsh`) and its own entry (`...\@deepseek-ai\dsh-desktop-host\lib\index.js`).
+  const argv = Array.isArray(process.argv) ? process.argv : []
+  if (typeof argv[2] === 'string' && argv[2] !== '') {
+    candidates.push(join(argv[2], 'node_modules', '@deepseek-ai', 'dsh', 'package.json'))
+  }
+  if (typeof argv[1] === 'string' && argv[1] !== '') {
+    candidates.push(join(argv[1], '..', '..', 'dsh', 'package.json'))
+  }
+  for (const file of candidates) {
+    try {
+      const manifest = JSON.parse(readFileSync(file, 'utf8'))
+      if (manifest?.name === '@deepseek-ai/dsh' && typeof manifest.version === 'string' && manifest.version !== '') {
+        dshVersionCache = { at: now, version: manifest.version }
+        return manifest.version
+      }
+    } catch { /* try the next candidate */ }
+  }
+  return null
+}
+
 function stateBody(now) {
   return {
+    dshVersion: runningDshVersion(now),
     windows: windowCache.windows,
     windowsSource: windowCache.source,
     windowsCheckedAt: windowCache.at,
@@ -284,6 +319,7 @@ function stateBody(now) {
       checkedAt: holidayCache.at,
       error: holidayCache.error,
     },
+
     prices: {
       models: priceCache.models,
       source: priceCache.source,
