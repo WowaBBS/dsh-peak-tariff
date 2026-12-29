@@ -25,7 +25,7 @@ the composer status row.
 
 ## Install
 
-Requires DeepSeek Harness `>=0.2.2-rc.5 <0.3.0`.
+Requires DeepSeek Harness `>=0.2.2-rc.5 <0.5.0` (tested on 0.3.0-rc.4 and 0.4.0-rc.1).
 
 ```sh
 dsh plugin add dsh-peak-tariff

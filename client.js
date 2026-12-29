@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'peakTariff'
     /** Shown in the dialog header so a stale window is obvious; the build checks it. */
-    const VERSION = '1.10.2'
+    const VERSION = '1.10.3'
     const SETTINGS_KEY = 'dsh-peak-tariff/settings'
     const LEGACY_SETTINGS_KEY = 'dsh-offpeak-badge/settings'
     const STATE_URL = '/peak-tariff/state'
